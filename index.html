@@ -338,6 +338,28 @@ td.num,th.num{text-align:right}
 .gstep p{margin:0 0 8px;line-height:1.45}
 .gstep ul{margin:0;padding-left:18px;line-height:1.45}
 .gstep ul li{margin:3px 0}
+.repbtn{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:12px;align-items:center;width:100%;text-align:left;background:transparent;border:0;padding:0;color:inherit;font:inherit;min-height:48px}
+.repbtn b{font-size:16px}
+.rcount{min-width:28px;height:28px;border-radius:14px;background:var(--red);color:#fff;font-weight:800;display:grid;place-items:center;padding:0 8px;font-size:14px}
+.fbf textarea{width:100%;min-height:150px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px;resize:vertical;margin:10px 0 8px}
+.fbf .chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:36px}
+.fbf .chk input{width:20px;height:20px}
+.fbm{margin:6px 0 0;font-size:14px;font-weight:600;min-height:1em}
+.fbm.err{color:var(--red)}
+.rfil{display:flex;gap:6px;margin:4px 0 10px}
+.rfil button{min-height:36px;border-radius:18px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 14px;font-weight:700;font-size:13px}
+.rfil button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+:root[data-theme=dark] .rfil button.on{background:var(--yel);border-color:var(--yel);color:var(--navy)}
+.rep{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.rep.done{opacity:.65}
+.rep .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.rep .rh time{margin-left:auto;color:var(--mut)}
+.rt{font-size:11px;font-weight:800;border-radius:5px;padding:2px 7px;text-transform:uppercase;background:var(--chip)}
+.rt.bug{background:var(--red);color:#fff}.rt.idea{background:var(--yel);color:var(--navy)}
+.rep .rx{margin:8px 0 6px;white-space:pre-wrap;font-size:15px;line-height:1.4}
+.rep .rc{margin:0 0 8px;font-size:12px;color:var(--mut);word-break:break-word}
+.rep .ra{display:flex;gap:8px;justify-content:flex-end}
+.rep .ra .btn{min-height:36px;font-size:13px;padding:0 12px}
 .gdots{display:flex;gap:6px;justify-content:center;margin-top:12px}
 .gdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
 .gdots i.on{background:var(--yel);width:22px;border-radius:4px}
@@ -506,7 +528,7 @@ button.hrow:hover{background:var(--card2)}
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {getFirestore,doc,getDoc,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,addDoc,getDocs,query,orderBy,limit,updateDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const $=s=>document.querySelector(s);
 const boot=$('#authBoot'),form=$('#authForm'),msg=$('#auMsg'),go=$('#auGo');
 const say=(t,cls)=>{msg.textContent=t||'';msg.className='msg '+(cls||'')};
@@ -519,6 +541,12 @@ const DB={doc:path=>{const ref=doc(fs,path);return{
   get:async()=>{try{const s=await getDoc(ref);return{exists:s.exists(),data:()=>s.data()}}catch(e){throw wrapErr(e)}},
   set:async d=>{try{await setDoc(ref,d)}catch(e){throw wrapErr(e)}},
   delete:async()=>{try{await deleteDoc(ref)}catch(e){throw wrapErr(e)}}}}};
+/* feedback reports: every user can send, only the admin (Firestore rules) can read */
+const mkReports=u=>({
+  send:async d=>{try{await addDoc(collection(fs,'reports'),{...d,uid:u.uid,email:u.email||'',created:Date.now(),status:'new'})}catch(e){throw wrapErr(e)}},
+  list:async()=>{const q=query(collection(fs,'reports'),orderBy('created','desc'),limit(300));const r=await getDocs(q);const a=[];r.forEach(x=>a.push({id:x.id,...x.data()}));return a},
+  update:async(id,patch)=>{await updateDoc(doc(fs,'reports',id),patch)},
+  del:async id=>{await deleteDoc(doc(fs,'reports',id))}});
 let mode='in',started=false;
 form.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;form.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));
   go.textContent=mode==='in'?'Sign in':'Create account';$('#auPw').autocomplete=mode==='in'?'current-password':'new-password';$('#auReset').style.display=mode==='in'?'':'none';say('')}));
@@ -538,7 +566,7 @@ onAuthStateChanged(auth,u=>{
   /* a different person signed in on this device: drop the previous person's local copy */
   try{if(localStorage.getItem('bm.owner')!==u.uid){Object.keys(localStorage).filter(k=>k.startsWith('bm.')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('bm.owner',u.uid)}}catch(e){}
   window.claude={use:async n=>n==='db'?DB:n==='user'?{id:async()=>u.uid}:null};
-  window.__account={email:u.email,signOut:async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('bm.')&&k!=='bm.owner').forEach(k=>localStorage.removeItem(k))}catch(e){}await signOut(auth);location.reload()}};
+  window.__account={email:u.email,uid:u.uid,reports:mkReports(u),signOut:async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('bm.')&&k!=='bm.owner').forEach(k=>localStorage.removeItem(k))}catch(e){}await signOut(auth);location.reload()}};
   $('#auth').classList.add('hide');
   if(!started){started=true;const src=document.getElementById('app-src').textContent;const sc=document.createElement('script');sc.textContent=src;document.body.appendChild(sc)}});
 </script>
@@ -1387,6 +1415,7 @@ function renderSetup(){
     <datalist id="aps">${Object.values(AP).map(a=>`<option value="${a.i}">${esc(a.c)} (${a.ia})</option>`).join('')}</datalist>
    </div>
    <div class="scol">
+    <div id="repslot"></div>
     <section class="card prev" aria-live="polite"><h3>Preview</h3><div id="prev"></div></section>
     <section class="card"><h3>Recent flights</h3>
     ${h.length?`<ul class="hist">${h.map(x=>{const inner=`<span><b>${esc(x.fno)}</b> ${esc(getAp(x.o).ia)} → ${esc(getAp(x.d).ia)}<br><span class="mut">${new Date(x.date).toISOString().slice(0,10)}${x.id?'':' · summary only'}</span></span><span style="text-align:right">${x.pax} pax<br><span class="mut">${x.delay?'+'+x.delay+' min':'on time'} · ${pl(x.dec,'decision')}</span></span>`;
@@ -1394,6 +1423,7 @@ function renderSetup(){
     </section>
    </div>
   </form></div>`;
+  updRepSlot();
   const f=$('#sf');
   f.querySelectorAll('[data-seg]').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));calc()}));
   f.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>{const i=$('#'+b.dataset.step);i.value=clamp((+i.value||0)+(+b.dataset.d),+i.min,+i.max);calc()}));
@@ -1767,6 +1797,7 @@ function renderDrawer(){
 
 /* ---------- what's new + guide ---------- */
 const NEWS=[
+ {id:12,d:'2 Dec 2026',t:'Feedback',i:['Found a bug or have an idea? Send feedback directly from the app: ⓘ → Send feedback, or via the flight menu.']},
  {id:11,d:'2 Dec 2026',t:'Your own account',i:['Sign in with your e-mail address – your flights and settings are saved in your account and available on every device.','Welcome guide for new pilots. Open it again any time via this ⓘ button.','This “What’s new” page: every update with new features is listed here.']},
  {id:9,d:'26 Nov 2026',t:'Messages, ACARS and weights',i:['Messages to Gate, Purser, Ramp, OCC and ACARS – before and during boarding.','ACARS printouts: loadsheet, PIL and load distribution.','Weights view with ZFW, TOW and LW for your EFB.']},
  {id:8,d:'26 Nov 2026',t:'New start screen',i:['Boarding pass style flight entry, load selector and preview.','Recent flights directly on the start screen.']},
@@ -1785,11 +1816,52 @@ const SVG_INFO='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stro
 const newsUnseen=()=>PREF.guideSeen&&(PREF.newsSeen||0)<NEWS[0].id;
 const infoBtn=()=>`<button class="btn gh ib nb" data-act="news" aria-label="Info and what’s new" title="What’s new">${SVG_INFO}${newsUnseen()?'<i class="nbadge"></i>':''}</button>`;
 function showNews(){PREF.newsSeen=NEWS[0].id;savePrefs();document.querySelectorAll('.nbadge').forEach(x=>x.remove());
-  showModal('What’s new',`<ul class="news">${NEWS.map((n,i)=>`<li><h4>${esc(n.t)}<time>${esc(n.d)}</time>${i===0?'<span class="new">NEW</span>':''}</h4><ul>${n.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ul>`,[{l:'How it works',act:'guide',d:{i:0}},{l:'Close',act:'mclose',c:'n'}],'wide')}
+  showModal('What’s new',`<ul class="news">${NEWS.map((n,i)=>`<li><h4>${esc(n.t)}<time>${esc(n.d)}</time>${i===0?'<span class="new">NEW</span>':''}</h4><ul>${n.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ul>`,[...(fbOK()?[{l:'Send feedback',act:'fb'}]:[]),{l:'How it works',act:'guide',d:{i:0}},{l:'Close',act:'mclose',c:'n'}],'wide')}
 function showGuide(i){i=clamp(i|0,0,GUIDE.length-1);const g=GUIDE[i],last=i===GUIDE.length-1;
   if(!PREF.guideSeen){PREF.guideSeen=true;PREF.newsSeen=NEWS[0].id;savePrefs()}
   showModal(g.t,`<div class="gstep"><div class="gico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GI[g.k]}</svg></div><div>${g.h}</div></div><div class="gdots" aria-label="Step ${i+1} of ${GUIDE.length}">${GUIDE.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div>`,
    [...(last?[]:[{l:'Skip',act:'mclose'}]),...(i?[{l:'Back',act:'guide',d:{i:i-1}}]:[]),last?{l:'Let’s go',act:'mclose',c:'y'}:{l:'Next',act:'guide',d:{i:i+1},c:'n'}],'wide guide')}
+/* ---------- feedback + reports ---------- */
+const fbOK=()=>!!(window.__account&&window.__account.reports);
+const REP={admin:false,list:[],f:'open',last:0};
+const RT={bug:'Bug',idea:'Idea',other:'Other'};
+function fbCtx(){const v='v'+NEWS[0].id,dev=`${innerWidth}×${innerHeight} · ${navigator.userAgent.slice(0,160)}`;
+  if(!S)return `${v} · start screen · ${dev}`;
+  const open=S.events.filter(e=>e.open).map(e=>e.title);
+  return `${v} · ${S.f.fno} ${S.o}→${S.d} · ${S.archived?'archived · ':''}phase ${S.phase} · ${S.pax.length} pax · speed ${S.f.speed} · events ${S.f.ev}${open.length?' · open: '+open.join(', '):''} · ${dev}`}
+function showFeedback(){if(!fbOK())return;
+  showModal('Send feedback',`<div class="fbf"><p style="margin:0 0 8px">Found a bug, have an idea or a wish? Tell us here.</p>
+   <div class="seg" id="fbt">${Object.entries(RT).map(([k,l],i)=>`<button type="button" class="${i===0?'on':''}" data-act="fbtype" data-v="${k}">${l}</button>`).join('')}</div>
+   <textarea id="fbtx" maxlength="2000" placeholder="What happened, or what would you like to see?"></textarea>
+   ${S?'<label class="chk"><input type="checkbox" id="fbctx" checked> Attach current flight details (helps with bugs)</label>':''}
+   <p class="mut" style="font-size:13px;margin:4px 0 0">Your e-mail address is sent with it, so you can get an answer.</p><p class="fbm" id="fbmsg" role="status"></p></div>`,
+   [{l:'Cancel',act:'mclose'},{l:'Send',act:'fbsend',c:'y'}],'wide');setTimeout(()=>{const t=$('#fbtx');if(t)t.focus()},50)}
+async function sendFeedback(b){const tx=($('#fbtx')||{}).value||'',m=$('#fbmsg');const say=(t,e)=>{if(m){m.textContent=t;m.className='fbm'+(e?' err':'')}};
+  if(tx.trim().length<3)return say('Please write a few words first.',1);
+  if(Date.now()-REP.last<20000)return say('Please wait a moment before sending again.',1);
+  const type=(document.querySelector('#fbt button.on')||{}).dataset?.v||'other',cx=$('#fbctx');
+  b.disabled=true;say('Sending…');
+  try{await window.__account.reports.send({type,text:tx.trim().slice(0,2000),ctx:(!S||!cx||cx.checked)?fbCtx():'v'+NEWS[0].id});REP.last=Date.now();closeModal();toast('Thanks – your feedback was sent.');if(REP.admin)repLoad()}
+  catch(e){b.disabled=false;say(e&&e.code==='unavailable'?'No connection. Please try again later.':'Could not send. Please try again.',1)}}
+async function repLoad(){if(!fbOK())return;try{REP.list=await window.__account.reports.list();REP.admin=true}catch(e){REP.admin=false;return}
+  updRepSlot();if($('#layer .modal.repm'))renderReports()}
+function updRepSlot(){const el=$('#repslot');if(!el)return;if(!REP.admin){el.innerHTML='';return}
+  const n=REP.list.filter(r=>r.status!=='done').length;
+  el.innerHTML=`<section class="card"><button type="button" class="repbtn" data-act="reports"><span><b>Feedback reports</b><br><span class="mut" style="font-size:13px">${n?pl(n,'open report'):'No open reports'} · ${REP.list.length} in total</span></span>${n?`<span class="rcount">${n}</span>`:'<span></span>'}<span class="chev" aria-hidden="true">›</span></button></section>`}
+const rdate=t=>new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function repBody(){const L=REP.list.filter(r=>REP.f==='all'||(REP.f==='done'?r.status==='done':r.status!=='done'));
+  const cnt=k=>REP.list.filter(r=>k==='all'||(k==='done'?r.status==='done':r.status!=='done')).length;
+  return `<div class="rfil">${[['open','Open'],['done','Done'],['all','All']].map(([k,l])=>`<button type="button" class="${REP.f===k?'on':''}" data-act="repf" data-f="${k}">${l} (${cnt(k)})</button>`).join('')}</div>
+  ${L.map(r=>`<div class="rep ${r.status==='done'?'done':''}"><div class="rh"><span class="rt ${esc(r.type||'other')}">${esc(RT[r.type]||'Other')}</span><b>${esc(r.email||'unknown')}</b><time>${r.created?rdate(r.created):''}</time></div>
+   <p class="rx">${esc(r.text||'')}</p>${r.ctx?`<p class="rc">${esc(r.ctx)}</p>`:''}
+   <div class="ra"><button class="btn" data-act="repst" data-id="${esc(r.id)}">${r.status==='done'?'Reopen':'Mark done'}</button><button class="btn gh" data-act="repdel" data-id="${esc(r.id)}">Delete</button></div></div>`).join('')||'<p class="mut">No reports here.</p>'}`}
+function renderReports(){const b=$('#layer .modal.repm .mbody');if(b)b.innerHTML=repBody();else showModal('Feedback reports',repBody(),[{l:'Refresh',act:'repload'},{l:'Close',act:'mclose',c:'n'}],'wide repm')}
+async function repStatus(id){const r=REP.list.find(x=>x.id===id);if(!r)return;const st=r.status==='done'?'new':'done';r.status=st;renderReports();updRepSlot();
+  try{await window.__account.reports.update(id,{status:st})}catch(e){toast('Could not save – check your connection.');repLoad()}}
+async function repDelete(b){const id=b.dataset.id;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to delete';b.classList.add('r');return}
+  REP.list=REP.list.filter(x=>x.id!==id);renderReports();updRepSlot();
+  try{await window.__account.reports.del(id)}catch(e){toast('Could not delete – check your connection.');repLoad()}}
+
 function maybeGuide(){if(PREF.guideSeen||modalOpen())return;showGuide(0)}
 
 /* ---------- modal ---------- */
@@ -1848,6 +1920,14 @@ const ACT={
   opt(b){choose(+b.dataset.ev,b.dataset.o)},
   mclose(){closeModal()},
   news(){showNews()},
+  fb(){showFeedback()},
+  fbtype(b){document.querySelectorAll('#fbt button').forEach(x=>x.classList.toggle('on',x===b))},
+  fbsend(b){sendFeedback(b)},
+  reports(){renderReports();repLoad()},
+  repload(){repLoad().then(()=>toast(REP.admin?'Reports updated':'Could not load reports'))},
+  repf(b){REP.f=b.dataset.f;renderReports()},
+  repst(b){repStatus(b.dataset.id)},
+  repdel(b){repDelete(b)},
   guide(b){showGuide(+b.dataset.i||0)},
   tab(b){UI.tab=b.dataset.k;$('#pbody').scrollTop=0;renderSide()},
   filter(b){UI.filter=b.dataset.k;$('#pbody').scrollTop=0;renderSide()},
@@ -1855,7 +1935,7 @@ const ACT={
   closesel(){UI.sel=null;renderCabin();renderSide();renderDrawer()},
   sound(){PREF.sound=!PREF.sound;savePrefs();renderHeader();if(PREF.sound)beep('info')},
   info(){showModal('Flight details',flightView(),[{l:'Close',act:'mclose',c:'n'}])},
-  menu(){if(S.archived)return showModal('Completed flight',`<p class="mut" style="margin:0">${esc(S.f.fno)} · read-only</p>`,[{l:'Close',act:'mclose'},{l:'Flight details',act:'info'},{l:'Back to start',act:'exitarch',c:'n'}]);showModal('Flight menu',`<p class="mut" style="margin:0">${esc(S.f.fno)} · ${pl(S.pax.length,'pax')} · ${SPEED_L[S.f.speed]} · ${EV_L[S.f.ev]}</p>`,[{l:'Cancel',act:'mclose'},{l:'Discard flight',act:'discard',c:'r'},{l:'Flight details',act:'info'},...(S.phase==='complete'?[{l:'Show summary',act:'close',c:'n'}]:[])])},
+  menu(){if(S.archived)return showModal('Completed flight',`<p class="mut" style="margin:0">${esc(S.f.fno)} · read-only</p>`,[{l:'Close',act:'mclose'},{l:'Flight details',act:'info'},{l:'Back to start',act:'exitarch',c:'n'}]);showModal('Flight menu',`<p class="mut" style="margin:0">${esc(S.f.fno)} · ${pl(S.pax.length,'pax')} · ${SPEED_L[S.f.speed]} · ${EV_L[S.f.ev]}</p>`,[{l:'Cancel',act:'mclose'},{l:'Discard flight',act:'discard',c:'r'},{l:'Flight details',act:'info'},...(fbOK()?[{l:'Send feedback',act:'fb'}]:[]),...(S.phase==='complete'?[{l:'Show summary',act:'close',c:'n'}]:[])])},
   signout(){if(window.__account)showModal('Sign out?','<p>Your flights stay saved in your account.</p>',[{l:'Cancel',act:'mclose'},{l:'Sign out',act:'dosignout',c:'n'}])},
   dosignout(){closeModal();if(S&&!S.archived)cloudFlush();setTimeout(()=>window.__account.signOut(),600)},
   discard(){showModal('Discard this flight?','<p>All passengers and decisions of this flight will be deleted.</p>',[{l:'Cancel',act:'mclose'},{l:'Discard',act:'new',c:'r'}])}};
@@ -1869,7 +1949,7 @@ attachPlang();
 render();
 if(S&&S.events.some(e=>e.open)){const ev=S.events.find(e=>e.open);showDecisionModal(ev)}
 setInterval(tick,1000);
-cloudInit().finally(()=>setTimeout(maybeGuide,300));
+cloudInit().finally(()=>{setTimeout(maybeGuide,300);repLoad()});
 window.__bm={get S(){return S},tick};
 }
 </script>

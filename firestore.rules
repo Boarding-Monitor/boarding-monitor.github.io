@@ -1,13 +1,18 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Every user can only read and write their own flights, archive and settings.
+    // each user: own flights and settings
     match /data/users/{uid}/{docId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
-    // Everything else is closed.
-    match /{document=**} {
-      allow read, write: if false;
+    // feedback: every signed-in user can send, only the admin can read and manage
+    match /reports/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 2000;
+      allow read, update, delete: if request.auth != null && request.auth.uid == 'DEINE-UID';
     }
+    match /{document=**} { allow read, write: if false; }
   }
 }
