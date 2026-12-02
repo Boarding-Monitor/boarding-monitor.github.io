@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05164D">
+<title>Boarding Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: calm, precise crew tool – read at a glance in a dim cockpit, never shouting unless it must.
+IDEA: an airline gate control screen: departure-board header, live cabin plan, passenger manifest.
+PICTURE: the A320 cabin as a top-down fuselage whose seats fill as passengers board.
+COLOUR and TYPE: airline navy and signal yellow on white (navy night theme); Inter, tabular figures.
+LAYOUT: landscape iPad: header band, KPI strip, full-width cabin, manifest + alerts split below.
+*/
+:root{color-scheme:light dark;
+--navy:#05164D;--yel:#FFAD00;--red:#D7261E;--grn:#1F8A4C;
+--bg:light-dark(#EDEDEA,#020A26);--card:light-dark(#FFFFFF,#0A1A4C);--card2:light-dark(#F5F5F3,#0E225E);
+--ink:light-dark(#05164D,#EEF1FA);--mut:light-dark(#5B6482,#9AA6CB);--line:light-dark(#DADBE1,#20336C);
+--ci:light-dark(#E1E3E9,#1C2A5A);--sec:light-dark(#6F88D3,#5A78D0);--brd:light-dark(#05164D,#FFAD00);--brdInk:light-dark(#FFFFFF,#05164D);
+--chip:light-dark(#ECEEF4,#14286A);--chip2:light-dark(#C9CEDD,#2A3D7A);--sec2:light-dark(#6E86C9,#3D58AA);--wlk:light-dark(#AEC0F0,#2F4C9C);--hdr:light-dark(#05164D,#010720);--redbg:light-dark(#FCE9E8,#3A0F1A);--yelbg:light-dark(#FFF4DC,#33290A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.hide{display:none!important}
+.mut{color:var(--mut)}
+/* ---------- header ---------- */
+.hdr{background:var(--hdr);color:#fff;display:flex;align-items:center;gap:20px;padding:10px max(18px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));border-bottom:3px solid var(--yel);flex-wrap:wrap}
+.hdr .aln{font-size:13px;color:#C9D1EE;line-height:1.1}
+.hdr .fno{font-size:30px;font-weight:800;line-height:1.05;letter-spacing:-.01em}
+.route{display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px}
+.route small{display:block;font-size:12px;font-weight:500;color:#C9D1EE}
+.route .arr{color:var(--yel);font-size:20px}
+.times{display:flex;gap:16px;font-size:13px;color:#C9D1EE}
+.times b{display:block;color:#fff;font-size:17px}
+.hdr .sp{flex:1}
+.phase{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 12px;font-weight:700;font-size:13px;background:#1B2E6E;color:#fff;white-space:nowrap}
+.pill.go{background:var(--yel);color:var(--navy)}
+.pill.ok{background:var(--grn)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.live .dot{animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.clock{font-size:12px;color:#C9D1EE}
+.btn{min-height:44px;border-radius:8px;border:0;padding:0 18px;font-weight:700;background:var(--chip);color:var(--ink)}
+.btn.y{background:var(--yel);color:var(--navy)}
+.btn.n{background:var(--navy);color:#fff}
+.btn.r{background:var(--red);color:#fff}
+.btn.gh{background:transparent;border:1.5px solid currentColor}
+.hdr .btn.gh{color:#fff;border-color:#4A5C9C}
+.btn:disabled{opacity:.45;cursor:default}
+.ib{width:44px;padding:0;display:inline-grid;place-items:center}
+/* ---------- app layout ---------- */
+.app{height:100dvh;display:flex;flex-direction:column;overflow:auto}
+.main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:12px 14px max(12px,env(safe-area-inset-bottom));min-height:0}
+.lcol{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.rcol{display:flex;flex-direction:column;gap:10px;min-height:0}
+.top{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px}
+.card2{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.lbl{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:6px}
+.cdw{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.cd{font-size:56px;font-weight:800;line-height:1;letter-spacing:-.02em;margin:4px 0 8px}
+.cd.rdy{font-size:40px;color:light-dark(#B37400,var(--yel))}
+.cdw .mut{font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.flow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px 10px;align-items:center;font-size:13px}
+.flow b{text-align:right;font-size:14px}
+.fbar{height:12px;border-radius:6px;background:var(--chip);overflow:hidden}
+.fbar i{display:block;height:100%;border-radius:6px;transition:width .6s}
+.ready{list-style:none;margin:0;padding:0;font-size:13px}
+.ready li{display:flex;align-items:center;gap:8px;padding:4px 0}
+.ready li span{flex:1}
+.ready li i{width:16px;height:16px;border-radius:50%;border:2px solid var(--mut);flex:none}
+.ready li.ok i{background:var(--grn);border-color:var(--grn);box-shadow:inset 0 0 0 3px var(--card)}
+.ready li.bad i{background:var(--red);border-color:var(--red)}
+.ready li.bad b{color:var(--red)}
+.gauge{padding:6px 8px 4px;display:grid;place-items:center}
+.gauge svg{width:100%;max-width:220px;height:auto;display:block}
+.gauge circle{transition:stroke-dasharray .8s ease}
+.gnum{font-size:44px;font-weight:800;fill:var(--ink)}
+.gsub{font-size:12px;fill:var(--mut)}
+.gfoot{font-size:12.5px;font-weight:600;fill:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{background:var(--card);border-radius:12px;padding:10px 12px;border:1px solid var(--line);display:flex;flex-direction:column;justify-content:center}
+.kpi h4{margin:0;font-size:12px;font-weight:600;color:var(--mut)}
+.kpi .v{font-size:24px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .v small{font-size:13px;font-weight:600;color:var(--mut)}
+.kpi .s{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi.warn .v{color:var(--red)}
+.rd{color:var(--red)}
+.mchips{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px;position:sticky;top:0;background:var(--card);z-index:2;border-bottom:1px solid var(--line)}
+.mu{background:var(--red);color:#fff;border-radius:9px;padding:0 5px;font-size:10.5px}
+.ml{display:flex;flex-direction:column;gap:8px;padding:10px 10px 14px}
+.mb{max-width:88%;border-radius:12px;padding:7px 11px;font-size:13.5px;line-height:1.4}
+.mb.in{background:var(--card2);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+.mb.in.dec{border-color:var(--red);background:var(--redbg)}
+.mb.out{background:var(--navy);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+:root[data-theme=dark] .mb.out{background:#2A4AA8}
+.mh{font-size:11px;font-weight:700;opacity:.7;margin-bottom:2px}
+.mb.typing .mt{color:var(--mut);font-style:italic}
+.mpr{min-height:36px;font-size:12.5px;margin-top:6px;padding:0 12px}
+.mq{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px}
+.qm{min-height:40px;border-radius:20px;border:1.5px solid var(--navy);background:transparent;color:var(--ink);font-size:13px;font-weight:600;padding:0 12px;text-align:left}
+:root[data-theme=dark] .qm{border-color:var(--yel)}
+.qm:active{transform:scale(.97)}
+.mqh{margin:4px 2px;font-size:13px}
+.paper{background:#FBFAF3;color:#1A1A1A;font:12.5px/1.45 "SFMono-Regular",Menlo,Consolas,monospace;white-space:pre;overflow-x:auto;padding:16px 18px;border-radius:4px;margin:0;box-shadow:inset 0 0 0 1px #E3E0CF;background-image:repeating-linear-gradient(transparent 0 37px,rgba(0,0,0,.025) 37px 38px)}
+.wbg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-height:calc(var(--sh,23px) * 6 + 34px)}
+.wbt{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.wbt h5{margin:0;font-size:11.5px;color:var(--mut);font-weight:600}
+.wbt .v{font-size:19px;font-weight:800;white-space:nowrap}
+.wbt .v small{font-size:12px;color:var(--mut);font-weight:600}
+.wbt .s{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbt .fbar{height:6px;margin-top:3px}
+.wbt.over .v{color:var(--red)}
+.wbin{width:100%;font-size:18px;font-weight:800;border:0;border-bottom:1.5px dashed var(--mut);background:transparent;padding:0;height:30px;border-radius:0}
+.wbin:focus{outline:none;border-bottom-color:var(--yel)}
+.fus.plain{border-radius:12px;padding:10px}
+.efb{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+.efb b{color:var(--ink)}
+.crb{padding:0 12px 6px}
+.crr{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.crr span{color:var(--mut)}
+.crr b{text-align:right;font-weight:600}
+.crr.off b{color:var(--mut)}
+.cabin{--sh:clamp(19px,calc((100dvh - 650px) / 7.5),30px)}
+.vhead{display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.vtog{display:flex;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px}
+.vtog button{min-height:36px;border:0;border-radius:7px;background:transparent;font-weight:700;font-size:13px;color:var(--mut);padding:0 16px}
+.vtog button.on{background:var(--navy);color:#fff}
+:root[data-theme=dark] .vtog button.on{background:var(--yel);color:var(--navy)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .vtog button.on{background:var(--yel);color:var(--navy)}}
+#vinfo{font-size:13px}
+#vinfo b{color:var(--ink)}
+.holdg{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;height:calc(var(--sh,23px) * 6 + 34px)}
+.cpt{display:flex;flex-direction:column;justify-content:center;gap:3px;text-align:left;border:1.5px solid var(--sec);background:light-dark(#EEF2FC,#14296B);border-radius:8px;padding:6px 9px;overflow:hidden;min-width:0}
+.cpt:hover{border-color:var(--navy)}
+.cpt.srch{border:2px solid var(--red);background:var(--redbg);animation:pulse 1.4s infinite}
+.cpt .ch{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpt .ch b{color:var(--ink)}
+.cpt .cn{font-size:24px;font-weight:800;line-height:1.1}
+.cpt .cn small{font-size:12px;color:var(--mut);font-weight:600}
+.cpt .fbar{height:7px}
+.cpt .fbar i{background:var(--sec)}
+.cpt .cs{font-size:11.5px;color:var(--mut);line-height:1.35}
+.hz{display:grid;place-items:center;text-align:center;font-size:11px;color:var(--mut);border:1px dashed var(--line);border-radius:8px;padding:4px}
+.bl{list-style:none;margin:0;padding:0;font-size:13.5px}
+.bl li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);align-items:center}
+.bl li.off{color:var(--mut);text-decoration:line-through}
+.bl .tg{font-weight:700;white-space:nowrap}
+.bl .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.closec{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px 4px}
+.closec .top2{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.cls{list-style:none;margin:4px 0 0;padding:0}
+.cls li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line);min-height:40px}
+.cls li:last-child{border-bottom:0}
+.cls li>i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line)}
+.cls li.done>i{background:var(--grn);border-color:var(--grn);box-shadow:inset 0 0 0 3px var(--card)}
+.cls li.cur>i{border-color:var(--yel);background:var(--yelbg);animation:pulse 1.4s infinite}
+.cls li.bad>i{border-color:var(--red);background:var(--red)}
+.cls li b{display:block;font-size:13.5px;line-height:1.25}
+.cls li span{display:block;font-size:12px;color:var(--mut);line-height:1.3}
+.cls li span.rd{color:var(--red);font-weight:600}
+.cls li .btn{min-height:36px;font-size:13px;padding:0 14px}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}
+.gi{border-radius:8px;padding:6px 8px;border:1px solid transparent}
+.gi.cur{border-color:var(--yel);background:var(--yelbg)}
+.gt{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden}
+.gt b{font-size:16px;color:var(--ink)}
+.gi .fbar{height:8px;margin:5px 0 3px}
+.gv{font-size:12px;font-weight:700}
+.gi.done .gv{color:var(--grn)}
+/* ---------- cabin ---------- */
+.cabin{padding:10px 14px 0}
+.fus{position:relative;background:var(--card);border:1px solid var(--line);border-radius:110px 26px 26px 110px/50% 26px 26px 50%;padding:12px 14px 10px 58px}
+.nose{position:absolute;left:30px;top:50%;transform:translateY(-50%);width:44px;height:60px}
+.seats{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px 3px}
+.seat{height:var(--sh,23px);border-radius:4px 4px 6px 6px;border:1.5px solid var(--line);background:transparent;padding:0;font-size:10px;font-weight:700;line-height:1;display:grid;place-items:center;color:var(--mut);position:relative}
+.seat.blk{border-style:solid;background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 5px)}
+.seat.bk{border:1.5px dashed var(--mut);background:var(--card)}
+.seat.ci{background:var(--ci);border-color:var(--ci);color:var(--ink)}
+.seat.wlk{background:var(--wlk);border-color:var(--wlk);color:var(--ink)}
+.seat.sec{background:var(--sec);border-color:var(--sec);color:#fff}
+.seat.brd{background:var(--brd);border-color:var(--brd);color:var(--brdInk)}
+.seat.hold{background:var(--redbg);border:2px solid var(--red);color:var(--red);animation:pulse 1.2s infinite}
+.seat.off{background:repeating-linear-gradient(135deg,var(--redbg) 0 4px,transparent 4px 7px);border:1.5px solid var(--red);color:var(--red)}
+.seat.sel{outline:3px solid var(--yel);outline-offset:1px;z-index:1}
+.seat.cl,.aisle.cl{margin-left:5px}
+.seat.cl{box-shadow:-4px 0 0 -2px var(--yel)}
+.seat .t{position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;background:var(--yel);border:1px solid var(--card)}
+.aisle{grid-column:span 1;font-size:10px;color:var(--mut);text-align:center;line-height:16px;font-weight:600}
+.aisle.ex{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);padding:6px 4px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .seat{width:16px;height:13px;display:inline-block}
+/* ---------- right column ---------- */
+#decs{display:flex;flex-direction:column;gap:8px;max-height:46%;overflow:auto;flex:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.side{flex:1;min-height:300px}
+.ptop{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ptools{padding:8px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.ptools .search{max-width:none;width:100%}
+.lhead{font-size:12px;font-weight:600;color:var(--mut);padding:8px 12px 4px}
+.pr{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:7px 12px;min-height:50px}
+.pr:hover{background:var(--card2)}
+.pr.sel{background:var(--yelbg)}
+.pr .ps{font-size:14px}
+.pn{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nmz{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr.off .nmz{text-decoration:line-through;color:var(--mut)}
+.meta{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.meta .tag{margin:0}
+.bg{font-size:11px;color:var(--mut);white-space:nowrap;margin-right:3px}
+.pst{font-size:11px;font-weight:700;border-radius:99px;padding:3px 8px;white-space:nowrap;background:var(--chip)}
+.pst.ci{background:var(--ci)}
+.pst.wlk{background:var(--wlk)}
+.pst.sec{background:var(--sec);color:#fff}
+.walk{font-size:13px;color:var(--mut);margin-top:6px}
+.walk b{color:var(--ink)}
+.pst.brd{background:var(--brd);color:var(--brdInk)}
+.pst.hold,.pst.off{background:var(--red);color:#fff}
+.pst.bk{background:transparent;border:1px dashed var(--mut)}
+.cx{margin:6px 10px;border:1px solid var(--line);border-left:4px solid var(--grn);border-radius:8px;padding:8px 10px}
+.cx.tight{border-left-color:var(--yel)}
+.cx.crit{border-left-color:var(--red);background:var(--redbg)}
+.cxh{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.cxh span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cxs{font-size:11px;font-weight:700;white-space:nowrap}
+.cx.crit .cxs{color:var(--red)}
+.cxd{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut);margin-top:3px}
+.cxd b{color:var(--ink)}
+.tab .n.b{background:var(--sec)}
+.legend .lg2{margin-left:auto}
+.tdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--yel)}
+.tabs{display:flex;gap:2px}
+.tab{min-height:38px;border:0;background:transparent;border-radius:7px;padding:0 8px;font-size:13.5px;font-weight:700;color:var(--mut)}
+.tab.on{background:var(--chip);color:var(--ink)}
+.tab .n{font-size:11px;background:var(--red);color:#fff;border-radius:9px;padding:1px 6px;margin-left:4px}
+.search{flex:1;min-width:140px;max-width:240px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--card2);padding:0 10px;font-size:16px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{min-height:32px;border-radius:99px;border:1px solid var(--line);background:transparent;padding:0 10px;font-size:12px;font-weight:600;color:var(--mut)}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+:root[data-theme=dark] .chip.on{background:var(--yel);border-color:var(--yel);color:var(--navy)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .chip.on{background:var(--yel);border-color:var(--yel);color:var(--navy)}}
+.pbody{overflow:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--card);text-align:left;font-size:11px;font-weight:600;color:var(--mut);padding:7px 8px;border-bottom:1px solid var(--line);z-index:1;white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+tr.r{cursor:pointer}
+tr.r:hover td{background:var(--card2)}
+tr.r.sel td{background:var(--yelbg)}
+tr.r.off td{color:var(--mut);text-decoration:line-through}
+tr.r.off td.st{text-decoration:none}
+td.nm{font-weight:600;white-space:nowrap}
+td.num,th.num{text-align:right}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;border-radius:4px;padding:1px 5px;background:var(--chip);color:var(--ink);margin-right:3px;white-space:nowrap}
+.tag.hon{background:#1A1A1A;color:#F3D27A}
+.tag.sen{background:#2A2A2A;color:#fff}
+.tag.ftl{background:#C5CBDA;color:#05164D}
+.tag.c{background:light-dark(#05164D,#EEF1FA);color:light-dark(#fff,#05164D)}
+.tag.ssr{background:var(--yelbg);color:light-dark(#7A4E00,#FFCF66)}
+.tag.red{background:var(--red);color:#fff}
+.steps{display:flex;gap:3px;align-items:center}
+.steps i{width:22px;height:7px;border-radius:3px;background:var(--chip)}
+.steps i.on{background:var(--sec)}
+.steps i.b{background:var(--brd)}
+.steps i.na{background:transparent;border:1px dashed var(--line)}
+.stt{font-size:11px;font-weight:700;margin-left:6px;white-space:nowrap}
+.stt.red{color:var(--red)}
+/* ---------- alerts ---------- */
+.alist{padding:8px;display:flex;flex-direction:column;gap:8px}
+.al{border-radius:9px;padding:9px 11px;background:var(--card2);border-left:4px solid var(--line);font-size:13px}
+.al header{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:13px}
+.al time{font-weight:500;color:var(--mut);font-size:12px;white-space:nowrap}
+.al p{margin:3px 0 0}
+.al.dec{background:var(--redbg);border-left-color:var(--red)}
+.al.dec header{color:var(--red)}
+.al.req{border-left-color:#4A66BD}
+.al.info{background:var(--yelbg);border-left-color:var(--yel)}
+.al.ok{border-left-color:var(--grn)}
+.al.log{border-left-color:var(--line);background:transparent;padding:4px 10px}
+.al.task{border-left-color:var(--sec)}
+.al.done{border-left-color:var(--navy)}
+:root[data-theme=dark] .al.done{border-left-color:var(--yel)}
+.al .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.al .acts .btn{min-height:40px;font-size:13px;padding:0 12px}
+.al .ch{margin-top:4px;font-size:12px;font-weight:700;color:var(--mut)}
+.prog{height:5px;background:var(--chip);border-radius:3px;margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--sec)}
+.empty{padding:22px;text-align:center;color:var(--mut);font-size:13px}
+/* ---------- drawer / modal / toast ---------- */
+.scrim{position:fixed;inset:0;background:rgba(2,8,30,.45);z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--card);z-index:21;box-shadow:-12px 0 40px rgba(0,0,0,.25);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.dhead{background:var(--hdr);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.dhead h2{margin:0;font-size:20px;line-height:1.2}
+.dhead .sub{color:#C9D1EE;font-size:13px;margin-top:2px}
+.dbody{overflow:auto;padding:14px 16px;flex:1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:0 0 14px}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0;font-weight:600}
+.sect{font-size:12px;font-weight:700;color:var(--mut);margin:16px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.tl li b{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);flex:none}
+.tl li.on b{background:var(--sec);border-color:var(--sec)}
+.tl li.on.br b{background:var(--brd);border-color:var(--brd)}
+.tl li span{flex:1}
+.tl li time{color:var(--mut)}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 32px));background:var(--card);border-radius:14px;z-index:31;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden;max-height:90dvh;display:flex;flex-direction:column}
+.modal.dec{border-top:6px solid var(--red)}
+.mhead{padding:16px 18px 4px;font-size:19px;font-weight:800}
+.modal.dec .mhead{color:var(--red)}
+.mbody{padding:4px 18px 8px;overflow:auto;font-size:15px}
+.mfoot{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px;flex-wrap:wrap}
+.scrim.m{z-index:30}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 86px);transform:translateX(-50%);z-index:40;background:var(--yel);color:var(--navy);padding:10px 16px;border-radius:10px;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:min(600px,92vw);font-size:14px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:13px;font-weight:600;color:var(--mut)}
+.field input,.field select{height:46px;border-radius:8px;border:1px solid var(--line);background:var(--card2);padding:0 12px;font-size:16px}
+.field input:focus{border-color:var(--navy)}
+.seg{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:7px;background:transparent;font-weight:700;font-size:14px;color:var(--mut)}
+.seg button.on{background:var(--navy);color:#fff}
+.seg small{display:block;font-size:11px;font-weight:500;opacity:.8}
+/* ---------- setup ---------- */
+.setup{min-height:100dvh;display:flex;flex-direction:column}
+.shead{background:var(--hdr);color:#fff;border-bottom:3px solid var(--yel);padding:18px max(24px,env(safe-area-inset-left));padding-top:max(18px,env(safe-area-inset-top));display:flex;align-items:center;gap:16px}
+.acct{display:flex;align-items:center;gap:10px;font-size:13px;color:#C9D1EE}
+.acct .btn{color:#fff;border-color:#4A5C9C;min-height:40px}
+.shead h1{margin:0;font-size:26px;line-height:1.1}
+.shead p{margin:2px 0 0;color:#C9D1EE;font-size:14px}
+.sgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;padding:18px 24px;max-width:1240px;width:100%;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h3{margin:0 0 12px;font-size:16px}
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.s2{grid-column:span 2}.s4{grid-column:1/-1}
+.calc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mut);margin-top:12px;min-height:20px}
+.calc b{color:var(--ink)}
+.err{color:var(--red);font-size:13px;font-weight:600;min-height:18px;margin-top:8px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{border-bottom:1px solid var(--line);font-size:13px}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;padding:9px 4px;min-height:52px;border-radius:8px}
+button.hrow:hover{background:var(--card2)}
+.hrow.off{opacity:.7}
+.chev{font-size:22px;color:var(--mut);line-height:1}
+.archbar{background:var(--yelbg);color:var(--ink);font-size:13px;font-weight:600;padding:6px 14px;text-align:center}
+.hist li b{font-size:14px}
+.note{font-size:12px;color:var(--mut);margin-top:12px}
+/* ---------- summary ---------- */
+.sum{max-width:1100px;margin:0 auto;padding:18px 24px 40px;width:100%}
+.bigrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.bigrow .kpi .v{font-size:32px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.ls{list-style:none;padding:0;margin:0}
+.ls li{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;display:flex;gap:12px;justify-content:space-between}
+.ls li>:last-child{text-align:right;flex:none;max-width:45%}
+@media (max-width:1100px){.main{grid-template-columns:minmax(0,1fr) 320px;gap:10px}.top{grid-template-columns:190px minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:7px 10px}.kpi .v{font-size:19px}.two{grid-template-columns:1fr;gap:10px}.cd{font-size:44px}.hdr{gap:12px}.times{gap:12px}.legend .lg2{display:none}}
+@media (max-height:800px){.hdr{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:6px}.hdr .fno{font-size:26px}.kpi{padding:7px 10px}.kpi .v{font-size:20px}.fus{padding-top:9px;padding-bottom:7px}.main{padding-top:10px;gap:10px}.lcol{gap:10px}}
+@media (max-width:900px){.app{height:auto;overflow:visible}.main{grid-template-columns:1fr}.side{max-height:80vh}.sgrid,.cols{grid-template-columns:1fr}.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bigrow{grid-template-columns:repeat(2,minmax(0,1fr))}.cabin{overflow-x:auto}.fus{min-width:720px}}
+@media (max-width:600px){.top{grid-template-columns:1fr}.hdr .fno{font-size:24px}.times{display:none}}
+
+/* ---------- setup v2 ---------- */
+.sgrid2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;padding:18px 24px 28px;max-width:1240px;width:100%;margin:0 auto;align-items:start}
+.scol{display:flex;flex-direction:column;gap:14px;min-width:0}
+.bp{position:relative;background:var(--navy);color:#fff;border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) 22px minmax(0,1.05fr);align-items:center;padding:18px 20px;gap:6px;box-shadow:0 10px 30px -18px rgba(5,22,77,.7)}
+:root[data-theme=dark] .bp{background:#0B1F66}
+.bp label{display:block;font-size:12px;color:#AEB9E3;font-weight:600}
+.bpi{width:100%;background:transparent;border:0;border-bottom:2px dashed rgba(255,255,255,.22);color:#fff;font-size:38px;font-weight:800;letter-spacing:0;padding:2px 0;line-height:1.1;border-radius:0;text-transform:uppercase}
+.bpi::placeholder{color:rgba(255,255,255,.28)}
+.bpi:focus{outline:none;border-bottom-color:var(--yel)}
+.bpc{display:block;font-size:12.5px;color:#C9D1EE;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bparr{color:var(--yel);display:grid;place-items:center}
+.perf{align-self:stretch;margin:-18px 0;position:relative;border-left:2px dashed rgba(255,255,255,.25);margin-left:10px}
+.perf::before,.perf::after{content:"";position:absolute;left:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg)}
+.perf::before{top:-11px}.perf::after{bottom:-11px}
+.stub{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.stub input,.stub output{display:block;width:100%;background:transparent;border:0;border-bottom:1.5px solid rgba(255,255,255,.2);color:#fff;font-size:19px;font-weight:700;padding:3px 0;border-radius:0;min-height:34px}
+.stub input{text-transform:uppercase}
+.stub input[type=time]::-webkit-calendar-picker-indicator{display:none}
+.stub input[type=time]{min-width:0;font-variant-numeric:tabular-nums}
+.stub input::placeholder{color:rgba(255,255,255,.35);text-transform:none}
+.stub input:focus{outline:none;border-bottom-color:var(--yel)}
+.stub output{border-bottom-color:transparent}
+.stub input[type=time]{color-scheme:dark}
+.bad{border-bottom-color:var(--red)!important;box-shadow:0 0 0 2px var(--red)}
+.two2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px}
+.sc h3{margin:0 0 10px}
+.stp{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.stp b{display:block;font-size:14px}
+.stp span{display:block;font-size:12px;color:var(--mut)}
+.stc{display:flex;align-items:center;gap:6px}
+.sb{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:22px;font-weight:600;line-height:1}
+.sb:active{transform:scale(.96)}
+.stc input{width:64px;height:44px;text-align:center;font-size:20px;font-weight:800;border:0;background:transparent;-moz-appearance:textfield}
+.stc input::-webkit-inner-spin-button,.stc input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.capbar{display:flex;gap:3px;height:12px;margin-top:10px}
+.capbar>i{display:block;height:100%;border-radius:6px;background:var(--chip);overflow:hidden}
+.capbar b{display:block;height:100%;background:var(--navy);border-radius:6px;transition:width .3s}
+:root[data-theme=dark] .capbar b{background:var(--yel)}
+.capt{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut);margin-top:6px;flex-wrap:wrap}
+.capt b{color:var(--ink)}
+.sfl{margin-bottom:10px}.sfl:last-child{margin-bottom:0}
+.sfl label{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin-bottom:5px}
+.sfl label span{font-weight:500;opacity:.8}
+.sfl .seg button{min-height:38px;font-size:13.5px}
+:root[data-theme=dark] .seg button.on{background:var(--yel);color:var(--navy)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button.on{background:var(--yel);color:var(--navy)}}
+.sgrid2 .err:empty{display:none}
+.more{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px}
+.more summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font-weight:700;font-size:14px;color:var(--mut);list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:"+";margin-left:auto;font-size:20px}
+.more[open] summary::after{content:"–"}
+.morei{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;padding:0 0 14px}
+.gen{width:100%;min-height:56px;font-size:17px;border-radius:12px}
+.prev h3{margin-bottom:8px}
+.pr1{display:flex;align-items:baseline;gap:12px;font-size:34px;line-height:1.1}
+.pr1 b{font-weight:800}.pr1 span{color:light-dark(#B37400,var(--yel));font-size:24px}
+.pr2{color:var(--mut);font-size:14px;margin:2px 0 12px}
+.pr3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;font-weight:700;font-size:16px}
+.pr3 small{display:block;font-size:11.5px;font-weight:600;color:var(--mut)}
+.pr3 em{font-style:normal;font-weight:500;font-size:12px;color:var(--mut)}
+.minic{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));grid-template-rows:repeat(3,7px) 5px repeat(3,7px);gap:2px;margin:14px 0 6px;padding:8px 10px 8px 22px;border:1px solid var(--line);border-radius:40px 12px 12px 40px/50% 12px 12px 50%}
+.minic i{background:var(--chip);border-radius:2px}
+.minic i.c{background:var(--navy)}.minic i.y{background:var(--sec)}
+.minic i.b{background:transparent;border:1px dashed var(--line)}
+:root[data-theme=dark] .minic i.c{background:var(--yel)}
+.tips{list-style:none;margin:10px 0 0;padding:0;font-size:13.5px}
+.tips li{display:flex;gap:10px;align-items:center;padding:5px 0}
+.tips svg{color:light-dark(var(--navy),var(--yel));flex:none}
+.pempty{display:flex;gap:12px;align-items:flex-start;color:var(--mut);font-size:14px}
+.pempty p{margin:0}
+@media (max-width:1100px){.bp{grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);row-gap:14px}.perf{display:none}.stub{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px dashed rgba(255,255,255,.22);padding-top:12px}.bpi{font-size:40px}}
+@media (max-width:900px){.sgrid2{grid-template-columns:1fr}}
+@media (max-width:600px){.two2,.morei{grid-template-columns:1fr}.stub{grid-template-columns:1fr 1fr}.sgrid2{padding:14px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="layer"></div>
+<!-- ===== Firebase login (Boarding Monitor, own Firebase project) ===== -->
+<style>
+#auth{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--hdr);padding:24px;overflow:auto}
+#auth.hide{display:none}
+.au{width:min(420px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:26px 26px 22px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.au h1{margin:0;font-size:28px;line-height:1.1}
+.au .lead{margin:6px 0 18px;color:var(--mut);font-size:14px}
+.au .tabs2{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;margin-bottom:16px}
+.au .tabs2 button{flex:1;min-height:40px;border:0;border-radius:8px;background:transparent;font-weight:700;color:var(--mut)}
+.au .tabs2 button.on{background:var(--navy);color:#fff}
+.au label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:10px 0 5px}
+.au input{width:100%;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card2);padding:0 12px;font-size:16px;color:var(--ink)}
+.au input:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px rgba(255,173,0,.35)}
+.au .go{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:12px;background:var(--yel);color:var(--navy);font-weight:800;font-size:16px}
+.au .go:disabled{opacity:.6}
+.au .lnk{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:13px;padding:10px 0 0;min-height:36px}
+.au .msg{min-height:20px;font-size:13.5px;margin-top:12px}
+.au .msg.err{color:var(--red);font-weight:600}
+.au .msg.ok{color:var(--grn);font-weight:600}
+.au .stripe{height:4px;border-radius:2px;background:var(--yel);width:56px;margin:0 0 14px}
+#auth .boot{color:#C9D1EE;font-size:15px}
+</style>
+<div id="auth"><div class="boot" id="authBoot">Loading…</div>
+ <form class="au hide" id="authForm" novalidate>
+  <div class="stripe"></div>
+  <h1>Boarding Monitor</h1>
+  <p class="lead">Gate and boarding control for your sim turnaround. Sign in to keep your flights on all your devices.</p>
+  <div class="tabs2" role="tablist"><button type="button" class="on" data-mode="in">Sign in</button><button type="button" data-mode="up">Create account</button></div>
+  <label for="auEmail">E-mail</label><input id="auEmail" type="email" autocomplete="email" required placeholder="name@example.com">
+  <label for="auPw">Password</label><input id="auPw" type="password" autocomplete="current-password" required minlength="6" placeholder="At least 6 characters">
+  <button class="go" id="auGo">Sign in</button>
+  <button type="button" class="lnk" id="auReset">Forgot password?</button>
+  <div class="msg" id="auMsg" role="alert"></div>
+ </form>
+</div>
+<script src="firebase-config.js"></script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore,doc,getDoc,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const $=s=>document.querySelector(s);
+const boot=$('#authBoot'),form=$('#authForm'),msg=$('#auMsg'),go=$('#auGo');
+const say=(t,cls)=>{msg.textContent=t||'';msg.className='msg '+(cls||'')};
+if(!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.apiKey||String(window.FIREBASE_CONFIG.apiKey).includes('PASTE')){boot.textContent='Setup needed: paste your Firebase web app config into firebase-config.js and deploy again.';throw new Error('no config')}
+const app=initializeApp(window.FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
+setPersistence(auth,browserLocalPersistence).catch(()=>{});
+/* adapter: gives the app the same small storage interface it uses inside Claude */
+const wrapErr=e=>({code:e&&e.code==='unavailable'?'unavailable':'invalid_argument',message:String(e&&e.message||e)});
+const DB={doc:path=>{const ref=doc(fs,path);return{
+  get:async()=>{try{const s=await getDoc(ref);return{exists:s.exists(),data:()=>s.data()}}catch(e){throw wrapErr(e)}},
+  set:async d=>{try{await setDoc(ref,d)}catch(e){throw wrapErr(e)}},
+  delete:async()=>{try{await deleteDoc(ref)}catch(e){throw wrapErr(e)}}}}};
+let mode='in',started=false;
+form.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;form.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));
+  go.textContent=mode==='in'?'Sign in':'Create account';$('#auPw').autocomplete=mode==='in'?'current-password':'new-password';$('#auReset').style.display=mode==='in'?'':'none';say('')}));
+const ERR={'auth/invalid-email':'Please enter a valid e-mail address.','auth/missing-password':'Please enter your password.','auth/weak-password':'The password needs at least 6 characters.',
+  'auth/email-already-in-use':'There is already an account with this e-mail. Sign in instead.','auth/invalid-credential':'E-mail or password is not correct.','auth/wrong-password':'E-mail or password is not correct.',
+  'auth/user-not-found':'No account with this e-mail. Create one first.','auth/too-many-requests':'Too many attempts. Please wait a moment and try again.','auth/network-request-failed':'No connection. Check your internet and try again.'};
+form.addEventListener('submit',async e=>{e.preventDefault();const em=$('#auEmail').value.trim(),pw=$('#auPw').value;
+  if(!em)return say('Please enter your e-mail.','err');if(pw.length<6)return say('The password needs at least 6 characters.','err');
+  go.disabled=true;say(mode==='in'?'Signing in…':'Creating your account…');
+  try{if(mode==='in')await signInWithEmailAndPassword(auth,em,pw);else{const c=await createUserWithEmailAndPassword(auth,em,pw);sendEmailVerification(c.user).catch(()=>{})}}
+  catch(err){say(ERR[err.code]||('Sign-in failed ('+(err.code||err.message)+').'),'err')}
+  go.disabled=false});
+$('#auReset').addEventListener('click',async()=>{const em=$('#auEmail').value.trim();if(!em)return say('Enter your e-mail first, then tap "Forgot password?".','err');
+  try{await sendPasswordResetEmail(auth,em);say('We sent you an e-mail to reset your password.','ok')}catch(err){say(ERR[err.code]||'Could not send the e-mail.','err')}});
+onAuthStateChanged(auth,u=>{
+  if(!u){boot.classList.add('hide');form.classList.remove('hide');$('#auth').classList.remove('hide');if(started)location.reload();return}
+  /* a different person signed in on this device: drop the previous person's local copy */
+  try{if(localStorage.getItem('bm.owner')!==u.uid){Object.keys(localStorage).filter(k=>k.startsWith('bm.')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('bm.owner',u.uid)}}catch(e){}
+  window.claude={use:async n=>n==='db'?DB:n==='user'?{id:async()=>u.uid}:null};
+  window.__account={email:u.email,signOut:async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('bm.')&&k!=='bm.owner').forEach(k=>localStorage.removeItem(k))}catch(e){}await signOut(auth);location.reload()}};
+  $('#auth').classList.add('hide');
+  if(!started){started=true;const src=document.getElementById('app-src').textContent;const sc=document.createElement('script');sc.textContent=src;document.body.appendChild(sc)}});
+</script>
+<!-- ===== end Firebase login ===== -->
+
+<script type="text/plain" id="app-src">
+{
+/* ================= utilities ================= */
+const MIN=60000, FAR=8.64e15;
+const NOW=()=>Date.now()+(window.__off||0);
+const R=Math.random, ri=(a,b)=>a+Math.floor(R()*(b-a+1)), pick=a=>a[Math.floor(R()*a.length)], chance=p=>R()<p;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const wpick=o=>{let t=0;for(const k in o)t+=o[k];let r=R()*t;for(const k in o){r-=o[k];if(r<=0)return k}return Object.keys(o)[0]};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hm=ms=>{const d=new Date(ms);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())};
+const lt=(ms,tz)=>{try{return new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:tz||'UTC'}).format(ms)}catch(e){return hm(ms)}};
+const r5=ms=>Math.round(ms/(5*MIN))*5*MIN;
+const mmss=ms=>{ms=Math.max(0,ms);const s=Math.round(ms/1000);return pad(Math.floor(s/60))+':'+pad(s%60)};
+const pl=(n,w)=>n+' '+w+(n===1||/pax$/.test(w)?'':'s');
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+/* ================= airport data ================= */
+const AP_RAW=`EDDF FRA Frankfurt DE 50.033 8.570 Europe/Berlin 1
+EDDM MUC Munich DE 48.354 11.786 Europe/Berlin 1
+EDDH HAM Hamburg DE 53.630 9.988 Europe/Berlin 1
+EDDB BER Berlin DE 52.366 13.503 Europe/Berlin 1
+EDDL DUS Duesseldorf DE 51.289 6.767 Europe/Berlin 1
+EDDK CGN Cologne DE 50.866 7.143 Europe/Berlin 1
+EDDS STR Stuttgart DE 48.690 9.222 Europe/Berlin 1
+EDDN NUE Nuremberg DE 49.499 11.067 Europe/Berlin 1
+EDDV HAJ Hannover DE 52.461 9.685 Europe/Berlin 1
+EDDW BRE Bremen DE 53.047 8.787 Europe/Berlin 1
+EDDP LEJ Leipzig DE 51.432 12.242 Europe/Berlin 1
+EDDC DRS Dresden DE 51.133 13.767 Europe/Berlin 1
+LOWW VIE Vienna AT 48.110 16.570 Europe/Vienna 1
+LOWG GRZ Graz AT 46.991 15.440 Europe/Vienna 1
+LSZH ZRH Zurich CH 47.464 8.549 Europe/Zurich 1
+LSGG GVA Geneva CH 46.238 6.109 Europe/Zurich 1
+LEMD MAD Madrid ES 40.472 -3.561 Europe/Madrid 1
+LEBL BCN Barcelona ES 41.297 2.078 Europe/Madrid 1
+LEPA PMI Palma ES 39.552 2.739 Europe/Madrid 1
+LEMG AGP Malaga ES 36.675 -4.499 Europe/Madrid 1
+LEVC VLC Valencia ES 39.489 -0.482 Europe/Madrid 1
+LEZL SVQ Seville ES 37.418 -5.893 Europe/Madrid 1
+LEBB BIO Bilbao ES 43.301 -2.911 Europe/Madrid 1
+GCLP LPA Gran_Canaria ES 27.932 -15.387 Atlantic/Canary 1
+GCTS TFS Tenerife ES 28.044 -16.572 Atlantic/Canary 1
+LPPT LIS Lisbon PT 38.774 -9.134 Europe/Lisbon 1
+LPPR OPO Porto PT 41.248 -8.681 Europe/Lisbon 1
+LPFR FAO Faro PT 37.014 -7.966 Europe/Lisbon 1
+LIRF FCO Rome IT 41.800 12.239 Europe/Rome 1
+LIMC MXP Milan IT 45.630 8.723 Europe/Rome 1
+LIPZ VCE Venice IT 45.505 12.352 Europe/Rome 1
+LIRN NAP Naples IT 40.886 14.291 Europe/Rome 1
+LIPE BLQ Bologna IT 44.535 11.289 Europe/Rome 1
+LICC CTA Catania IT 37.467 15.066 Europe/Rome 1
+LIRQ FLR Florence IT 43.810 11.205 Europe/Rome 1
+LFPG CDG Paris FR 49.010 2.548 Europe/Paris 1
+LFML MRS Marseille FR 43.436 5.215 Europe/Paris 1
+LFMN NCE Nice FR 43.658 7.216 Europe/Paris 1
+LFLL LYS Lyon FR 45.726 5.091 Europe/Paris 1
+LFBO TLS Toulouse FR 43.629 1.364 Europe/Paris 1
+EHAM AMS Amsterdam NL 52.309 4.764 Europe/Amsterdam 1
+EBBR BRU Brussels BE 50.901 4.484 Europe/Brussels 1
+ELLX LUX Luxembourg LU 49.626 6.211 Europe/Luxembourg 1
+EGLL LHR London GB 51.470 -0.454 Europe/London 0
+EGCC MAN Manchester GB 53.354 -2.275 Europe/London 0
+EGPH EDI Edinburgh GB 55.950 -3.373 Europe/London 0
+EIDW DUB Dublin IE 53.421 -6.270 Europe/Dublin 0
+EKCH CPH Copenhagen DK 55.618 12.656 Europe/Copenhagen 1
+ESSA ARN Stockholm SE 59.652 17.919 Europe/Stockholm 1
+ENGM OSL Oslo NO 60.194 11.100 Europe/Oslo 1
+EFHK HEL Helsinki FI 60.317 24.963 Europe/Helsinki 1
+EPWA WAW Warsaw PL 52.166 20.967 Europe/Warsaw 1
+EPKK KRK Krakow PL 50.078 19.785 Europe/Warsaw 1
+LKPR PRG Prague CZ 50.101 14.260 Europe/Prague 1
+LHBP BUD Budapest HU 47.437 19.256 Europe/Budapest 1
+LROP OTP Bucharest RO 44.571 26.085 Europe/Bucharest 1
+LBSF SOF Sofia BG 42.697 23.411 Europe/Sofia 1
+LDZA ZAG Zagreb HR 45.743 16.069 Europe/Zagreb 1
+LYBE BEG Belgrade RS 44.818 20.309 Europe/Belgrade 0
+EYVI VNO Vilnius LT 54.634 25.286 Europe/Vilnius 1
+EVRA RIX Riga LV 56.924 23.971 Europe/Riga 1
+EETN TLL Tallinn EE 59.413 24.833 Europe/Tallinn 1
+LGAV ATH Athens GR 37.936 23.947 Europe/Athens 1
+LGTS SKG Thessaloniki GR 40.520 22.971 Europe/Athens 1
+LGIR HER Heraklion GR 35.340 25.180 Europe/Athens 1
+LGRP RHO Rhodes GR 36.405 28.086 Europe/Athens 1
+LMML MLA Malta MT 35.857 14.477 Europe/Malta 1
+LCLK LCA Larnaca CY 34.875 33.625 Asia/Nicosia 0
+LTFM IST Istanbul TR 41.275 28.752 Europe/Istanbul 0
+LTAI AYT Antalya TR 36.899 30.800 Europe/Istanbul 0
+LLBG TLV Tel_Aviv IL 32.011 34.887 Asia/Jerusalem 0
+HECA CAI Cairo EG 30.122 31.406 Africa/Cairo 0
+GMMN CMN Casablanca MA 33.367 -7.590 Africa/Casablanca 0
+DTTA TUN Tunis TN 36.851 10.227 Africa/Tunis 0
+OMDB DXB Dubai AE 25.253 55.364 Asia/Dubai 0
+OTHH DOH Doha QA 25.273 51.608 Asia/Qatar 0
+OERK RUH Riyadh SA 24.958 46.699 Asia/Riyadh 0
+KJFK JFK New_York US 40.640 -73.779 America/New_York 0
+KEWR EWR Newark US 40.692 -74.169 America/New_York 0
+KORD ORD Chicago US 41.978 -87.905 America/Chicago 0
+KIAD IAD Washington US 38.944 -77.456 America/New_York 0
+KBOS BOS Boston US 42.364 -71.005 America/New_York 0
+KATL ATL Atlanta US 33.640 -84.427 America/New_York 0
+KMIA MIA Miami US 25.796 -80.287 America/New_York 0
+KDEN DEN Denver US 39.856 -104.674 America/Denver 0
+KLAX LAX Los_Angeles US 33.942 -118.409 America/Los_Angeles 0
+KSFO SFO San_Francisco US 37.619 -122.375 America/Los_Angeles 0
+KSEA SEA Seattle US 47.450 -122.309 America/Los_Angeles 0
+CYYZ YYZ Toronto CA 43.677 -79.630 America/Toronto 0
+CYVR YVR Vancouver CA 49.195 -123.184 America/Vancouver 0
+MMMX MEX Mexico_City MX 19.436 -99.072 America/Mexico_City 0
+SBGR GRU Sao_Paulo BR -23.432 -46.469 America/Sao_Paulo 0
+SAEZ EZE Buenos_Aires AR -34.822 -58.536 America/Argentina/Buenos_Aires 0
+VIDP DEL Delhi IN 28.556 77.100 Asia/Kolkata 0
+VABB BOM Mumbai IN 19.089 72.868 Asia/Kolkata 0
+VOBL BLR Bengaluru IN 13.199 77.707 Asia/Kolkata 0
+WSSS SIN Singapore SG 1.364 103.991 Asia/Singapore 0
+VTBS BKK Bangkok TH 13.690 100.750 Asia/Bangkok 0
+VHHH HKG Hong_Kong HK 22.308 113.918 Asia/Hong_Kong 0
+RJTT HND Tokyo JP 35.552 139.780 Asia/Tokyo 0
+ZBAA PEK Beijing CN 40.080 116.585 Asia/Shanghai 0
+ZSPD PVG Shanghai CN 31.143 121.805 Asia/Shanghai 0
+RKSI ICN Seoul KR 37.469 126.451 Asia/Seoul 0
+FAOR JNB Johannesburg ZA -26.139 28.246 Africa/Johannesburg 0
+FACT CPT Cape_Town ZA -33.965 18.602 Africa/Johannesburg 0
+HAAB ADD Addis_Ababa ET 8.978 38.799 Africa/Addis_Ababa 0
+DNMM LOS Lagos NG 6.577 3.321 Africa/Lagos 0`;
+const AP={};
+AP_RAW.split('\n').forEach(l=>{const[i,ia,c,cc,la,lo,tz,s]=l.trim().split(/\s+/);AP[i]={i,ia,c:c.replace(/_/g,' '),cc,la:+la,lo:+lo,tz,s:s==='1'}});
+const IATA={};Object.values(AP).forEach(a=>IATA[a.ia]=a.i);
+const getAp=c=>{c=(c||'').toUpperCase().trim();if(c.length===3&&IATA[c])c=IATA[c];return AP[c]||{i:c,ia:c.slice(-3),c:c,cc:'XX',la:null,lo:null,tz:'UTC',s:true,unk:true}};
+const dist=(a,b)=>{if(a.la==null||b.la==null)return 1000;const r=Math.PI/180,dl=(b.la-a.la)*r,dn=(b.lo-a.lo)*r;const h=Math.sin(dl/2)**2+Math.cos(a.la*r)*Math.cos(b.la*r)*Math.sin(dn/2)**2;return 6371*2*Math.asin(Math.sqrt(h))};
+const blockMin=(a,b)=>(a.unk||b.unk)?90:Math.round((dist(a,b)/1.852/430*60+28)/5)*5;
+
+/* hubs: minimum connecting time and gate logic (FRA/MUC modelled closely, others approximate) */
+const HUB={EDDF:{mct:45},EDDM:{mct:30},LSZH:{mct:40,code:'LX'},LOWW:{mct:30,code:'OS'},EBBR:{mct:35,code:'SN'}};
+const rng=(L,a,b,z)=>L+(z?pad(ri(a,b)):ri(a,b));
+function gateFor(hub,dest){
+  const h=AP[hub],sch=dest.s&&h.s,long=dist(h,dest)>3000;
+  switch(hub){
+    case 'EDDF': if(sch)return chance(.72)?(chance(.6)?rng('A',1,26):rng('A',50,69)):rng('B',1,19);
+      if(long){const r=R();return r<.55?(chance(.5)?rng('Z',11,25):rng('Z',50,69)):r<.9?rng('B',20,48):rng('C',13,16)}
+      return chance(.6)?rng('B',20,48):rng('Z',11,25);
+    case 'EDDM': if(sch)return chance(.1)?rng('G',80,89,1):chance(.62)?rng('G',1,48,1):rng('K',1,26,1);
+      return chance(long?.62:.4)?rng('L',1,26,1):rng('H',1,48,1);
+    case 'LSZH': return sch?rng('A',2,86):(long?rng('E',14,67):rng('D',1,58));
+    case 'LOWW': return sch?(chance(.6)?rng('C',31,42):rng('F',1,37)):(chance(.6)?rng('D',21,70):rng('G',1,37));
+    case 'EBBR': return sch?rng('A',40,72):rng('B',1,41);
+  }
+  return String.fromCharCode(65+ri(0,5))+ri(1,40);
+}
+
+/* ================= names ================= */
+const NM={
+de:{m:'Thomas,Michael,Andreas,Stefan,Christian,Markus,Alexander,Jan,Lukas,Felix,Jonas,Maximilian,Tobias,Daniel,Florian,Matthias,Paul,Leon,Sebastian,Moritz',f:'Sabine,Julia,Anna,Katharina,Laura,Lena,Sarah,Claudia,Andrea,Nicole,Lisa,Hannah,Marie,Sophie,Johanna,Lea,Franziska,Carina',l:'Müller,Schmidt,Schneider,Fischer,Weber,Meyer,Wagner,Becker,Schulz,Hoffmann,Schäfer,Koch,Bauer,Richter,Klein,Wolf,Schröder,Neumann,Schwarz,Zimmermann,Braun,Krüger,Hofmann,Hartmann,Lange,Werner,Krause,Lehmann,Köhler,Maier,Huber,Vogel,Fuchs,Brandt'},
+en:{m:'James,John,Robert,Michael,David,William,Richard,Daniel,Matthew,Christopher,Andrew,Thomas,Oliver,George,Harry,Jack,Ethan,Ryan',f:'Mary,Jennifer,Linda,Elizabeth,Sarah,Jessica,Emily,Emma,Olivia,Sophie,Charlotte,Amelia,Hannah,Rachel,Laura,Kate',l:"Smith,Johnson,Williams,Brown,Jones,Miller,Davis,Wilson,Taylor,Anderson,Thomas,Moore,Martin,Thompson,White,Harris,Clark,Lewis,Walker,Hall,Young,Wright,Hughes,Evans,Roberts,Green,Baker,Murphy,Kelly,O'Brien"},
+es:{m:'Javier,Carlos,Alejandro,Pablo,Daniel,David,Sergio,Antonio,Manuel,Jorge,Diego,Álvaro,Miguel,Raúl,Adrián,Fernando',f:'María,Lucía,Carmen,Laura,Ana,Marta,Elena,Paula,Sara,Cristina,Isabel,Sofía,Alba,Nuria',l:'García,Fernández,González,Rodríguez,López,Martínez,Sánchez,Pérez,Gómez,Martín,Jiménez,Ruiz,Hernández,Díaz,Moreno,Muñoz,Álvarez,Romero,Navarro,Torres,Domínguez,Gil,Vázquez,Ramos'},
+pt:{m:'João,Pedro,Tiago,Rui,Miguel,Diogo,André,Ricardo,Bruno,Gonçalo,Luís,Rafael',f:'Ana,Mariana,Inês,Beatriz,Catarina,Sofia,Joana,Rita,Carolina,Leonor',l:'Silva,Santos,Ferreira,Pereira,Oliveira,Costa,Rodrigues,Martins,Sousa,Fernandes,Gonçalves,Gomes,Lopes,Marques,Alves,Almeida,Ribeiro,Pinto,Carvalho'},
+it:{m:'Marco,Luca,Giuseppe,Andrea,Francesco,Alessandro,Matteo,Lorenzo,Davide,Stefano,Paolo,Giovanni,Roberto,Simone',f:'Giulia,Francesca,Chiara,Sara,Martina,Valentina,Elena,Alessia,Federica,Silvia,Laura,Anna',l:'Rossi,Russo,Ferrari,Esposito,Bianchi,Romano,Colombo,Ricci,Marino,Greco,Bruno,Gallo,Conti,De Luca,Mancini,Costa,Giordano,Rizzo,Lombardi,Moretti'},
+fr:{m:'Jean,Pierre,Nicolas,Julien,Thomas,Antoine,Mathieu,Louis,Hugo,Lucas,Maxime,Philippe,Olivier,Alexandre',f:'Marie,Camille,Julie,Claire,Sophie,Émilie,Léa,Manon,Chloé,Isabelle,Céline,Anne,Pauline,Inès',l:'Martin,Bernard,Dubois,Thomas,Robert,Richard,Petit,Durand,Leroy,Moreau,Simon,Laurent,Lefebvre,Michel,Garcia,David,Bertrand,Roux,Vincent,Fournier,Morel,Girard,Bonnet,Dupont'},
+nl:{m:'Jan,Daan,Bram,Sem,Lucas,Thijs,Ruben,Pieter,Joost,Maarten,Stijn,Wouter',f:'Emma,Sanne,Lotte,Anouk,Femke,Eva,Lisa,Fleur,Iris,Noor,Marieke,Sophie',l:'de Jong,Jansen,de Vries,van den Berg,van Dijk,Bakker,Janssen,Visser,Smit,Meijer,de Boer,Mulder,de Groot,Bos,Vos,Peters,Hendriks,Dekker,Willems,Maes,Peeters'},
+nord:{m:'Lars,Erik,Anders,Johan,Nils,Magnus,Oskar,Mikkel,Henrik,Mathias,Emil,Jonas,Mikko,Juha',f:'Anna,Ingrid,Maja,Elsa,Freja,Sofie,Ida,Emma,Karin,Astrid,Linnea,Sanna,Aino',l:'Andersson,Johansson,Karlsson,Nilsson,Eriksson,Larsson,Hansen,Jensen,Nielsen,Pedersen,Olsen,Berg,Lindqvist,Virtanen,Korhonen,Halvorsen,Lund,Holm'},
+pl:{m:'Piotr,Krzysztof,Tomasz,Paweł,Michał,Marcin,Jakub,Kamil,Łukasz,Adam,Mateusz,Bartosz',f:'Anna,Katarzyna,Magdalena,Agnieszka,Joanna,Monika,Aleksandra,Natalia,Zuzanna,Julia',l:'Nowak,Kowalski,Wiśniewski,Wójcik,Kowalczyk,Kamiński,Lewandowski,Zieliński,Szymański,Woźniak,Dąbrowski,Kozłowski,Mazur,Krawczyk'},
+cz:{m:'Jan,Petr,Jiří,Pavel,Tomáš,Martin,Jakub,Lukáš,Ondřej,Vojtěch',f:'Jana,Petra,Lucie,Tereza,Eva,Kateřina,Veronika,Markéta,Hana,Klára',l:'Novák,Svoboda,Novotný,Dvořák,Černý,Procházka,Kučera,Veselý,Horák,Marek,Pokorný'},
+hu:{m:'László,István,József,Gábor,Zoltán,Péter,Balázs,Bence,Dániel,Ádám',f:'Mária,Erzsébet,Katalin,Éva,Anna,Zsófia,Eszter,Réka,Dóra,Lilla',l:'Nagy,Kovács,Tóth,Szabó,Horváth,Varga,Kiss,Molnár,Németh,Farkas,Balogh,Papp'},
+ro:{m:'Andrei,Alexandru,Mihai,Ionuț,Cristian,Ștefan,Gabriel,Florin,Adrian,Radu',f:'Maria,Elena,Ioana,Andreea,Alexandra,Cristina,Mihaela,Ana,Gabriela,Raluca',l:'Popescu,Ionescu,Popa,Pop,Constantin,Stan,Dumitru,Stoica,Gheorghe,Matei,Rusu,Munteanu'},
+bal:{m:'Ivan,Marko,Luka,Nikola,Stefan,Petar,Dimitar,Georgi,Filip,Ante',f:'Ana,Ivana,Marija,Petra,Elena,Maja,Jelena,Milica,Desislava,Nina',l:'Horvat,Kovačević,Babić,Marić,Jovanović,Petrović,Nikolić,Ivanov,Georgiev,Dimitrov,Petrov'},
+gr:{m:'Georgios,Dimitrios,Konstantinos,Ioannis,Nikolaos,Panagiotis,Christos,Vasileios,Alexandros,Michail',f:'Maria,Eleni,Aikaterini,Vasiliki,Sofia,Angeliki,Georgia,Dimitra,Konstantina,Ioanna',l:'Papadopoulos,Pappas,Oikonomou,Georgiou,Papadakis,Vasileiou,Nikolaidis,Karagiannis,Dimitriou,Konstantinidis,Ioannidis,Christodoulou'},
+tr:{m:'Mehmet,Mustafa,Ahmet,Ali,Hüseyin,Hasan,Murat,Emre,Burak,Can,Deniz,Kerem',f:'Ayşe,Fatma,Emine,Zeynep,Elif,Merve,Esra,Büşra,Selin,Ece,Defne',l:'Yılmaz,Kaya,Demir,Şahin,Çelik,Yıldız,Yıldırım,Öztürk,Aydın,Özdemir,Arslan,Doğan,Kılıç,Aslan,Çetin,Kara'},
+he:{m:'David,Yosef,Daniel,Ariel,Noam,Itai,Omer,Eitan,Yonatan,Amit',f:'Noa,Tamar,Maya,Shira,Yael,Michal,Adi,Talia,Rachel,Liat',l:'Cohen,Levi,Mizrahi,Peretz,Biton,Friedman,Katz,Avraham,Ben-David,Shapiro,Azoulay,Goldberg'},
+ar:{m:'Mohamed,Ahmed,Omar,Youssef,Khaled,Ali,Hassan,Karim,Tarek,Samir,Rami,Nabil',f:'Fatima,Amina,Layla,Mariam,Nour,Sara,Yasmin,Huda,Salma,Rania',l:'Al-Mansouri,Haddad,Hassan,Benali,El-Amrani,Khalil,Nasser,Saleh,Farouk,Ibrahim,Mansour,Aziz,Rahman'},
+in:{m:'Rahul,Amit,Arjun,Vikram,Rohan,Sanjay,Anil,Rajesh,Karan,Aditya',f:'Priya,Ananya,Neha,Pooja,Kavya,Divya,Sneha,Anjali,Meera,Riya',l:'Sharma,Patel,Singh,Kumar,Gupta,Reddy,Iyer,Nair,Mehta,Shah,Desai,Rao'},
+jp:{m:'Hiroshi,Takashi,Kenji,Daiki,Haruto,Yuto,Sota,Kenta,Ryo,Takumi',f:'Yuki,Sakura,Aoi,Haruka,Yui,Misaki,Naoko,Emi,Akiko,Rina',l:'Sato,Suzuki,Takahashi,Tanaka,Watanabe,Ito,Yamamoto,Nakamura,Kobayashi,Kato,Yoshida,Yamada'},
+cn:{m:'Wei,Hao,Jun,Lei,Ming,Jie,Tao,Yong,Bo,Chen',f:'Fang,Jing,Li,Na,Xin,Yan,Mei,Ying,Hui,Lin',l:'Wang,Li,Zhang,Liu,Chen,Yang,Huang,Zhao,Wu,Zhou,Xu,Sun,Ma,Zhu,Hu,Guo'},
+kr:{m:'Minjun,Seojun,Jiho,Hyunwoo,Junyoung,Donghyun,Sungmin,Jaewon',f:'Seoyeon,Jiwoo,Minseo,Haeun,Jimin,Sooah,Yejin,Eunji',l:'Kim,Lee,Park,Choi,Jung,Kang,Cho,Yoon,Jang,Lim,Han,Shin'},
+th:{m:'Somchai,Anan,Kittisak,Prasert,Chaiwat,Nattapong',f:'Siriporn,Kanya,Nattaya,Pimchanok,Malee,Suda',l:'Saetang,Srisuk,Wongsa,Chaiyaporn,Rattanakorn,Thongchai,Sukprasert'}};
+for(const k in NM)for(const g of ['m','f','l'])NM[k][g]=NM[k][g].split(',');
+const LANG={DE:'de',AT:'de',CH:'ch',ES:'es',MX:'es',AR:'es',PT:'pt',BR:'pt',IT:'it',FR:'fr',LU:'fr',BE:'be',NL:'nl',GB:'en',IE:'en',US:'en',CA:'en',ZA:'en',NG:'en',ET:'en',MT:'en',DK:'nord',SE:'nord',NO:'nord',FI:'nord',EE:'nord',PL:'pl',LT:'pl',LV:'pl',CZ:'cz',HU:'hu',RO:'ro',BG:'bal',HR:'bal',RS:'bal',GR:'gr',CY:'gr',TR:'tr',IL:'he',AE:'ar',QA:'ar',EG:'ar',MA:'ar',TN:'ar',SA:'ar',IN:'in',JP:'jp',CN:'cn',HK:'cn',SG:'cn',KR:'kr',TH:'th'};
+const resolveLang=l=>l==='ch'?pick(['de','de','fr','it']):l==='be'?pick(['nl','fr']):l==='intl'||!NM[l]?pick(['en','en','en','fr','es','it','tr','ar','in','cn','pl','nl']):l;
+function femLast(lang,l){
+  if(lang==='pl')return l.replace(/ski$/,'ska').replace(/cki$/,'cka');
+  if(lang==='cz'){if(/ý$/.test(l))return l.replace(/ý$/,'á');if(/a$/.test(l))return l.slice(0,-1)+'ová';return l+'ová'}
+  if(lang==='bal'&&/(ov|ev)$/.test(l))return l+'a';
+  if(lang==='gr'){if(/os$/.test(l))return l.replace(/os$/,'ou');if(/is$/.test(l))return l.replace(/is$/,'i');if(/as$/.test(l))return l.replace(/as$/,'a')}
+  return l}
+const fold=(s,lang)=>{if(lang==='de')s=s.replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue');
+  return s.replace(/ß/g,'ss').replace(/[Ææ]/g,'AE').replace(/[Øø]/g,'O').replace(/[Łł]/g,'L').replace(/ı/g,'I').replace(/[Đđ]/g,'D').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase()};
+function person(lang,g,raw,child){
+  lang=resolveLang(lang);const L=NM[lang];raw=raw||pick(L.l);
+  const ln=g==='f'?femLast(lang,raw):raw;
+  return {last:fold(ln,lang),first:fold(pick(L[g]),lang),title:child?(g==='m'?'MSTR':'MISS'):(g==='m'?'MR':chance(.55)?'MRS':'MS'),raw,lang,g,child:!!child}}
+const nm=p=>p.last+'/'+p.first+' '+p.title;
+const seatGrp=p=>{const L=p.seat.slice(-1);if(p.cls==='C')return /[AF]/.test(L)?1:2;return /[AF]/.test(L)?3:/[BE]/.test(L)?4:5};
+const GROUP_L={0:'Pre-boarding',1:'Business window',2:'Business aisle',3:'Economy window',4:'Economy middle',5:'Economy aisle'};
+const GROUP_S={1:'C window',2:'C aisle',3:'Y window',4:'Y middle',5:'Y aisle'};
+
+/* ================= cabin ================= */
+const ROWS=[];for(let r=1;r<=31;r++)if(r!==13)ROWS.push(r);
+const EXIT=[10,11];
+const SPEED={real:22,fast:10,rapid:4.5};
+const SPEED_L={real:'Real',fast:'Fast',rapid:'Really fast'};
+const EV_L={calm:'Calm',real:'Realistic',turb:'Turbulent'};
+const CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const pnr=()=>Array.from({length:6},()=>CHARS[ri(0,CHARS.length-1)]).join('');
+
+let S=null, PREF=store.get('bm.prefs',{airline:'',sound:true,speed:'fast',ev:'real',prep:10,cRows:4});
+const P=id=>S.pax[id];
+
+/* ================= generation ================= */
+function generate(f){
+  const now=NOW(),D=SPEED[f.speed]*MIN,k=D/(22*MIN);
+  const o=getAp(f.from),d=getAp(f.to),block=blockMin(o,d);
+  const code=(f.fno.match(/^[A-Z][A-Z0-9]|^[0-9][A-Z]/)||['LH'])[0];
+  S={v:1,f,code,o:o.i,d:d.i,block,sta:f.std+block*MIN,T0:now,P:f.prep*MIN,D,k,phase:'prep',B0:null,done:null,closed:null,delay:0,
+     pax:[],events:[],tasks:[],log:[],dec:[],gateBags:0,offBags:0,seq:0,cx:{},rev:0,uid:0,js:null,onw:[],inb:[],gate:f.gate||''};
+  const cRows=clamp(f.cRows|0,0,12);S.cRows=cRows;
+  const seatsC=[],seatsY=[];
+  ROWS.forEach((r,i)=>{for(const L of 'ABCDEF'){if(i<cRows){if(L!=='B'&&L!=='E')seatsC.push(r+L)}else seatsY.push(r+L)}});
+  S.capC=seatsC.length;S.capY=seatsY.length;
+  const total=clamp(f.pax|0,1,S.capC+S.capY);
+  let cP=(f.cPax!==''&&f.cPax!=null)?clamp(+f.cPax,0,S.capC):Math.round(S.capC*(.5+R()*.42));
+  cP=Math.min(cP,total);let yP=total-cP;if(yP>S.capY){yP=S.capY;cP=Math.min(S.capC,total-yP)}
+  const lo=LANG[o.cc]||'intl',ld=LANG[d.cc]||'intl';
+  const plang=()=>{const r=R();return r<.42?lo:r<.77?ld:r<.86?'de':'intl'};
+  S.plang=plang;
+  const parties=[];
+  const mkParty=(cls,size)=>{
+    const lang=resolveLang(plang()),pid=++S.uid,fam=size>1&&chance(cls==='C'?.55:.72),g1=chance(.55)?'m':'f';
+    const a=person(lang,g1);const mem=[a];
+    for(let i=1;i<size;i++){
+      if(fam){const kid=cls==='Y'&&(size>=3?i>=2:chance(.15));mem.push(person(lang,kid?(chance(.5)?'m':'f'):(g1==='m'?'f':'m'),a.raw,kid))}
+      else mem.push(person(plang(),chance(.55)?'m':'f'))}
+    parties.push({pid,cls,mem,fam})};
+  let n=cP;while(n>0){const s=Math.min(n,chance(.7)?1:2);mkParty('C',s);n-=s}
+  // unaccompanied minors
+  const umN=f.ev==='calm'?(chance(.12)?1:0):f.ev==='turb'?ri(0,2):(chance(.25)?1:chance(.08)?2:0);
+  const ums=[];
+  n=yP;
+  for(let i=0;i<umN&&n>0;i++){const pid=++S.uid;const c=person(plang(),chance(.5)?'m':'f',null,true);parties.push({pid,cls:'Y',mem:[c],um:true});ums.push(pid);n--}
+  while(n>0){const s=Math.min(n,+wpick({1:.58,2:.26,3:.08,4:.08}));mkParty('Y',s);n-=s}
+  // seating
+  const yFree=new Set(seatsY),cFree=new Set(seatsC);
+  const rowOf=s=>parseInt(s,10);
+  const takeBlock=(size,avoidExit)=>{
+    for(const r of shuffle(ROWS.slice(cRows))){
+      if(avoidExit&&EXIT.includes(r))continue;
+      for(const side of shuffle([['A','B','C'],['D','E','F']])){
+        if(size<=3){for(let st=0;st+size<=3;st++){const seg=side.slice(st,st+size);if(seg.every(L=>yFree.has(r+L)))return seg.map(L=>r+L)}}
+        else if(side.every(L=>yFree.has(r+L))){const o2=side[0]==='A'?'D':'C';if(yFree.has(r+o2))return[...side.map(L=>r+L),r+o2]}
+      }}return null};
+  const takeSingle=(set,avoidExit,pref)=>{
+    let arr=[...set].filter(s=>!(avoidExit&&EXIT.includes(rowOf(s))));if(!arr.length)arr=[...set];if(!arr.length)return null;
+    const w=arr.map(s=>(/[AF]$/.test(s)?1:/[CD]$/.test(s)?.9:.35)*(pref?pref(rowOf(s)):1));
+    let t=w.reduce((a,b)=>a+b,0),r=R()*t;for(let i=0;i<arr.length;i++){r-=w[i];if(r<=0)return arr[i]}return arr[0]};
+  const cParties=parties.filter(p=>p.cls==='C'),yParties=parties.filter(p=>p.cls==='Y').sort((a,b)=>b.mem.length-a.mem.length);
+  for(const pt of cParties){
+    if(pt.mem.length===2){const rows=shuffle(ROWS.slice(0,cRows));let got=null;
+      for(const r of rows){for(const pr of shuffle([['A','C'],['D','F']])){if(pr.every(L=>cFree.has(r+L))){got=pr.map(L=>r+L);break}}if(got)break}
+      if(got){got.forEach((s,i)=>{pt.mem[i].seat=s;cFree.delete(s)});continue}}
+    pt.mem.forEach(m=>{const s=takeSingle(cFree);m.seat=s;cFree.delete(s)})}
+  const lastRow=ROWS[ROWS.length-1];
+  for(const pt of yParties){
+    const kids=pt.mem.some(m=>m.child);
+    if(pt.um){const s=takeSingle(yFree,true,r=>r>=lastRow-4?6:1);pt.mem[0].seat=s;yFree.delete(s);continue}
+    let seats=pt.mem.length>1?takeBlock(pt.mem.length,kids):null;
+    if(seats){seats.forEach((s,i)=>{pt.mem[i].seat=s;yFree.delete(s)})}
+    else pt.mem.forEach(m=>{const s=takeSingle(yFree,m.child);m.seat=s;yFree.delete(s)})}
+  // transfers
+  const hubO=HUB[o.i],hubD=HUB[d.i];
+  if(hubD)S.onw=buildFlights(d.i,'out');
+  if(hubO)S.inb=buildFlights(o.i,'in');
+  if(!S.gate&&hubO)S.gate=gateFor(o.i,d);
+  S.walkMin=walkFor(o.i,S.gate,d.s&&o.s);
+  // passengers
+  let infLeft=f.ev==='calm'?ri(0,2):ri(0,3);
+  for(const pt of parties){
+    const code6=pnr(),lead=pt.mem[0];
+    let tier='';const r=R();
+    if(pt.cls==='C')tier=r<.04?'HON':r<.3?'SEN':r<.55?'FTL':'';else tier=r<.025?'SEN':r<.12?'FTL':'';
+    if(lead.child)tier='';
+    const tout=hubD&&!pt.um&&chance(pt.cls==='C'?.42:.3)?pick(S.onw).k:null;
+    const tin=hubO&&!pt.um&&chance(.3)?pick(S.inb).k:null;
+    const hasKid=pt.mem.some(m=>m.child);
+    let inf=null;
+    if(infLeft>0&&pt.cls==='Y'&&pt.fam&&(hasKid?chance(.35):chance(.06))){infLeft--;inf=fold(pick(NM[lead.lang][chance(.5)?'m':'f']),lead.lang)}
+    pt.mem.forEach((m,i)=>{
+      const id=S.pax.length;
+      let bags=0;if(!m.child){const b=R();bags=pt.cls==='C'?(b<.25?0:b<.75?1:2):(b<.45?0:b<.92?1:2)}
+      if(pt.um)bags=1;
+      const p={id,last:m.last,first:m.first,title:m.title,child:m.child,lang:m.lang,cls:pt.cls,seat:m.seat,row:rowOf(m.seat),
+        pnr:code6,party:pt.pid,psize:pt.mem.length,tier:i===0?tier:'',bags,tags:[],ssr:[],inf:null,tin,tout,
+        pci:0,pbag:null,psec:0,ci:null,bag:null,sec:null,gt:null,brd:null,slot:null,walk:0,hold:false,stuck:null,lock:false,off:null,seq:null,grp:5};
+      p.tags=Array.from({length:bags},()=>tag());
+      if(pt.um)p.ssr.push('UMNR');
+      if(i===0&&inf){p.ssr.push('INFT');p.inf=inf}
+      S.pax.push(p)})}
+  // WCHR / PETC
+  const adults=S.pax.filter(p=>!p.child&&!p.ssr.length&&!EXIT.includes(p.row));
+  shuffle(adults);
+  let w=0;for(const p of adults){if(chance(.011)&&w<4){p.ssr.push(chance(.8)?'WCHR':'WCHS');w++}}
+  if(chance(.15)){const p=adults.find(p=>!p.ssr.length);if(p)p.ssr.push('PETC')}
+  // special meals
+  S.pax.forEach(p=>{if(p.child){if(chance(.35))p.meal='CHML'}else if(chance(.07))p.meal=wpick({VGML:3,VLML:2,GFML:1.5,MOML:1,KSML:.6,DBML:.8,LFML:.7,HNML:.6})});
+  makeCrew();S.ops={};
+  // boarding groups
+  S.pax.forEach(p=>{p.grp=p.ssr.some(s=>/WCH|UMNR|INFT/.test(s))?0:seatGrp(p)});
+  const byParty={};S.pax.forEach(p=>(byParty[p.party]=byParty[p.party]||[]).push(p));
+  Object.values(byParty).forEach(m=>{const g=Math.min(...m.map(p=>p.grp));m.forEach(p=>p.grp=g)});
+  // timing
+  const W=S.P+.6*S.D;
+  Object.values(byParty).forEach(m=>{
+    const r=R(),cat=m[0].ssr.includes('UMNR')||m[0].ssr.some(s=>/WCH/.test(s))?'gate':r<.62?'gate':r<.87?'ci':'late';
+    const tinF=m[0].tin?S.inb.find(x=>x.k===m[0].tin):null;
+    let ci,bag,sec;
+    if(cat==='late'){ci=now+R()*.45*S.P;bag=ci+ri(1,3)*MIN*k;sec=ci+(.15+R()*.45)*W}
+    else{ci=now-ri(30,1400)*MIN;bag=now-ri(25,140)*MIN;if(bag<ci)bag=ci+ri(2,10)*MIN;
+      sec=cat==='gate'?now-ri(2,60)*MIN:now+Math.pow(R(),1.3)*W;if(cat==='gate'&&sec<bag+3*MIN)sec=Math.min(now-MIN,bag+3*MIN)}
+    if(tinF){bag=realOf(tinF.arr+ri(8,15)*MIN);sec=realOf(tinF.arr+ri(15,35)*MIN);ci=Math.min(ci,bag-MIN)}
+    m.forEach(p=>{const j=()=>ri(0,90)*1000*k;
+      p.pci=ci+(cat==='late'?j():0);p.pbag=p.bags?Math.max(p.pci+30000,bag+j()):null;p.psec=Math.max(sec+j(),(p.pbag||p.pci)+60000);
+      p.walk=walkMs()})});
+  // sequence numbers for those already checked in
+  S.pax.filter(p=>p.pci<=now).sort((a,b)=>a.pci-b.pci).forEach(p=>p.seq=++S.seq);
+  // events
+  planEvents(f.ev);
+  setTimeout(()=>cloudQueue(true),0);logL('log',`Flight ${f.fno} created – ${S.pax.length} pax booked (C ${cP} / Y ${yP}).`);
+  if(S.onw.length)logL('log',`${HUBNAME(d.i)} hub: ${S.pax.filter(p=>p.tout).length} pax connecting onwards.`);
+  save();
+}
+const HUBNAME=i=>AP[i]?AP[i].c:i;
+/* typical walking time from the security check to the departure gate (minutes, nominal turnaround time) */
+function walkFor(icao,gate,sch){const L=(gate||'').charAt(0).toUpperCase(),n=parseInt((gate||'').slice(1),10)||0;let m;
+  if(icao==='EDDF')m=L==='A'?(n>=50?12:6+n/6):L==='Z'?(n>=50?15:11):L==='B'?(n>=20?11:8):L==='C'?15:10;
+  else if(icao==='EDDM')m=L==='G'?(n>=80?8:4+n/12):L==='H'?5+n/12:(L==='K'||L==='L')?11:8;
+  else{m=gate?7:6;if(!sch)m+=3}
+  return Math.round(m)}
+const walkMs=()=>(S.walkMin||7)*MIN*S.k*(.7+R()*.6);
+function tag(){return (S.code||'LH')+' '+String(ri(100000,999999))}
+function buildFlights(hub,dir){
+  const h=AP[hub],code=HUB[hub].code||S.code;
+  const cand=Object.values(AP).filter(a=>a.i!==hub&&a.i!==S.o&&a.i!==S.d&&dist(h,a)>280);
+  const n=ri(7,12),used=new Set(),res=[];
+  for(let i=0;i<n;i++){
+    let a,t=0;do{const long=chance(hub==='EDDF'||hub==='EDDM'?.45:.3);const pool=cand.filter(x=>(dist(h,x)>3000)===long);a=pick(pool.length?pool:cand);t++}while(used.has(a.i)&&t<25);
+    used.add(a.i);const long=dist(h,a)>3000,mct=HUB[hub].mct;
+    const num=long?ri(400,799):(a.cc===h.cc?ri(2,399):ri(1000,2499));
+    if(dir==='out'){const r=R(),buf=r<.15?ri(mct,mct+20):r<.8?ri(mct+20,150):ri(150,300);
+      res.push({k:'o'+i,flt:code+' '+num,ap:a.i,ia:a.ia,city:a.c,dep:r5(S.sta+buf*MIN),gate:gateFor(hub,a),tz:a.tz,long})}
+    else res.push({k:'i'+i,flt:code+' '+(num+1),ap:a.i,ia:a.ia,city:a.c,arr:r5(S.f.std-ri(75,170)*MIN),tz:AP[hub].tz,long});
+  }
+  return res}
+
+/* ================= sim clock ================= */
+// the gate clock runs faster in Fast / Really fast mode so it matches a real turnaround
+const simT=t=>{const base=S.f.std-35*MIN-S.P/S.k;return t<S.T0?base-(S.T0-t):base+(t-S.T0)/S.k};
+const zt=t=>hm(simT(t))+'Z';
+const realOf=sim=>{const base=S.f.std-35*MIN-S.P/S.k;return sim<base?S.T0-(base-sim):S.T0+(sim-base)*S.k};
+const kMs=m=>Math.max(25000,m*MIN*S.k);
+
+/* ================= log / alerts ================= */
+function logL(lvl,txt,title){S.log.push({t:NOW(),lvl,txt,title:title||''});if(S.log.length>300)S.log.shift()}
+let toastT=null;
+function toast(txt){const el=document.createElement('div');el.className='toast';el.textContent=txt;const L=$('#layer');const old=L.querySelector('.toast');if(old)old.remove();L.appendChild(el);clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),6000)}
+let actx=null;
+function beep(kind){if(!PREF.sound||!actx)return;try{const seq=kind==='dec'?[[880,.0],[660,.22],[880,.44],[660,.66]]:[[740,0],[990,.16]];
+  seq.forEach(([fq,t])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=fq;g.gain.setValueAtTime(.0001,actx.currentTime+t);g.gain.exponentialRampToValueAtTime(.25,actx.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+t+.2);o.connect(g);g.connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.22)})}catch(e){}}
+document.addEventListener('pointerdown',()=>{if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}else if(actx.state==='suspended')actx.resume()},{passive:true});
+
+/* ================= events ================= */
+const freeY=()=>{const used=new Set(S.pax.filter(p=>!p.off).map(p=>p.seat));const res=[];ROWS.slice(S.cRows).forEach(r=>{for(const L of 'ABCDEF')if(!used.has(r+L))res.push(r+L)});return res};
+const freeC=()=>{const used=new Set(S.pax.filter(p=>!p.off).map(p=>p.seat));const res=[];ROWS.slice(0,S.cRows).forEach(r=>{for(const L of 'ACDF')if(!used.has(r+L))res.push(r+L)});return res};
+const cand=fn=>S.pax.filter(p=>!p.evx&&!p.off&&fn(p));
+const sbag=n=>pl(n,'bag');
+function newPax(cls,seat,lang){
+  const m=person(lang||S.plang(),chance(.55)?'m':'f');const id=S.pax.length,now=NOW();
+  const p={id,last:m.last,first:m.first,title:m.title,child:false,lang:m.lang,cls,seat,row:parseInt(seat,10),pnr:pnr(),party:++S.uid,psize:1,tier:'',bags:0,tags:[],ssr:[],inf:null,tin:null,tout:null,
+    pci:now,pbag:null,psec:now+kMs(2),ci:null,bag:null,sec:null,gt:null,brd:null,slot:S.B0?now:null,walk:walkMs(),hold:false,stuck:null,lock:false,off:null,seq:null,grp:5,evx:1,added:true};
+  p.grp=seatGrp(p);S.pax.push(p);return p}
+/* ---------- hold (cargo compartments) ---------- */
+const CPT={1:{n:'CPT 1',s:'forward',col:'3/11',cap:110},3:{n:'CPT 3',s:'aft',col:'15/21',cap:75},4:{n:'CPT 4',s:'aft',col:'21/27',cap:75},5:{n:'CPT 5',s:'bulk',col:'27/31',cap:40}};
+const BAGKG=15;
+const isPrio=p=>p.cls==='C'||p.tier==='HON'||p.tier==='SEN';
+function cptFor(p){if(isPrio(p))return 1;if(p.tin)return 4;if((S.B0&&p.bag>S.B0)||p.bag>S.T0+.5*S.P)return 5;
+  let f=0,a3=0,a4=0;for(const x of S.pax){if(!x.cpt||x.bag==null)continue;if(x.cpt===1)f+=x.bags;else if(x.cpt===3)a3+=x.bags;else if(x.cpt===4)a4+=x.bags}
+  return f<.42*(f+a3+a4+1)?1:a3<=a4?3:4}
+function ensureCpt(){for(const p of S.pax)if(p.bag!=null&&p.bags&&!p.cpt)p.cpt=cptFor(p)}
+const strollers=()=>S.pax.filter(p=>p.inf&&p.brd!=null&&!p.off);
+function holdCounts(){ensureCpt();const c={1:0,3:0,4:0,5:0};
+  for(const p of S.pax)if(p.bag!=null&&p.bags&&!p.bagOff&&p.cpt)c[p.cpt]+=p.bags;
+  c[5]+=S.gateBags||0;const x=(S.extraBags||0)-(S.extraOff||0);if(x>0)c[S.extraCpt||3]+=x;return c}
+function searchMin(cpt,prio,n){return (cpt===5?ri(3,5):cpt===1?(prio?ri(4,6):ri(7,11)):ri(7,12))+Math.max(0,n-1)}
+function offloadList(list,why){
+  ensureCpt();const loaded=list.filter(p=>p.bag!=null&&p.bags&&!p.bagOff);const n=loaded.reduce((a,p)=>a+p.bags,0);
+  if(!n){if(list.length===1)logL('log',`${nm(list[0])} had no hold baggage loaded – no bag search needed.`);return 0}
+  const cpts=[...new Set(loaded.map(p=>p.cpt||3))].sort();
+  const m=Math.max(...cpts.map(k=>searchMin(k,loaded.every(isPrio),loaded.filter(p=>(p.cpt||3)===k).reduce((a,p)=>a+p.bags,0))))+2*(cpts.length-1);
+  S.delay+=m;const where=cpts.map(k=>CPT[k].n).join(' + ');
+  addTask('bagSearch',`Bag search ${where} – ${pl(n,'pc')}`,kMs(m),{pids:loaded.map(p=>p.id),n,cpts});
+  const tags=loaded.flatMap(p=>p.tags);
+  logL('info',`Bag search started in ${where} for ${loaded.length===1?nm(loaded[0]):pl(loaded.length,'pax')} – ${pl(n,'pc')}${tags.length<=4?' ('+tags.join(', ')+')':''}. Est. +${m} min.`,why);return m}
+function offloadBags(p,why){
+  if(p)return offloadList([p],why);
+  const k=S.extraCpt||3,m=searchMin(k,false,1);S.delay+=m;
+  addTask('bagSearch',`Bag search ${CPT[k].n} – 1 pc`,kMs(m),{pids:[],n:1,cpts:[k],extra:true});
+  logL('info',`Bag search started in ${CPT[k].n} for the unaccompanied bag. Est. +${m} min.`,why)}
+function addTask(type,label,dur,d){S.tasks.push({id:++S.uid,type,label,start:NOW(),end:NOW()+dur,d,done:false})}
+const TASK={
+  ramp(){S.ops.storm=false;logL('ok','Lightning warning lifted – ramp reopened, loading resumed.','OPS · Thunderstorm')},
+  catering(){logL('ok','Catering complete.','OPS · Catering')},
+  meal(t){const p=P(t.d.pid);logL('ok',`${p.meal} for ${p.seat} delivered by catering.`)},
+  standby(t){const m=S.crew[t.d.i],r=person(chance(.7)?'de':'en',chance(.65)?'f':'m');m.out='replaced';
+    const n=r.first.charAt(0)+r.first.slice(1).toLowerCase()+' '+r.last.charAt(0)+r.last.slice(1).toLowerCase();S.crew.push({pos:m.pos,role:'Flight attendant (standby)',n});logL('ok',`Standby crew ${n} on board – position ${m.pos}.`,'OPS · Cabin crew')},
+  bagSearch(t){msg('ramp',`${pl(t.d.n,'bag')} offloaded${t.d.cpts?' from '+t.d.cpts.map(k=>CPT[k].n).join(' + '):''}.`);S.offBags+=t.d.n;(t.d.pids||(t.d.pid!=null?[t.d.pid]:[])).forEach(id=>{P(id).bagOff=true});if(t.d.extra||(t.d.pid===null&&!t.d.pids))S.extraOff=(S.extraOff||0)+1;
+    logL('ok',`Bags offloaded: ${pl(t.d.n,'pc')} removed from ${t.d.cpts?t.d.cpts.map(k=>CPT[k].n).join(' + '):'the hold'}.`)},
+  waitMissing(t){const ev=S.events.find(e=>e.id===t.d.ev),p=P(ev.d.p);
+    if(chance(ev.d.stage===1?.5:.3)){p.stuck=null;p.psec=Math.min(p.psec,NOW());p.sec=p.sec||NOW();p.gt=NOW();p.slot=NOW();logL('ok',`${nm(p)} arrived at the gate – boarding now.`);beep('info');toast(`${p.last} arrived at the gate`)}
+    else{ev.d.stage++;openDecision(ev)}},
+  arrive(t){msg('gate',`${pl(t.d.p.length,'pax')} arrived at the gate and are boarding now.`);t.d.p.forEach(id=>{const p=P(id);if(p.off)return;p.lock=false;p.psec=NOW();p.pci=Math.min(p.pci,NOW());if(p.bags&&!p.bag){p.pbag=NOW()}p.sec=p.sec||NOW();p.gt=NOW();p.slot=NOW()});logL('ok',`${pl(t.d.p.length,'pax')} arrived at the gate and are boarding.`);toast('Late passengers arrived at the gate')},
+  medic(t){const p=P(t.d.pid);if(chance(.75)){p.hold=false;p.slot=NOW();logL('ok',`Medical service: ${nm(p)} fit to fly. Boarding.`)}
+    else{p.off='offloaded';p.hold=false;logL('info',`Medical service: ${nm(p)} NOT fit to fly – pax stays on ground.`,'Medical');offloadBags(p,'Medical')}},
+  volunteers(t){logL('ok',`${pl(t.d.n,'volunteer')} found and rebooked – compensation handled by ground staff.`)},
+  verify(t){if(chance(.5)){S.extraBags=Math.max(0,(S.extraBags||0)-1);const c=S.pax.filter(p=>p.bag&&!p.off&&p.bags);const p=c.length?pick(c):null;logL('ok',`Bag check: tag was misread${p?` – bag belongs to ${nm(p)} (${p.seat})`:''}. No action required.`)}
+    else{logL('info','Bag check: bag confirmed as unaccompanied. Offload required.','Bag reconciliation');offloadBags(null,'Bag reconciliation')}}};
+
+const EV={
+  lateCheckin:{lvl:'info',ph:'pre',f:[.2,.6],title:'Late check-in',
+    setup(){const c=cand(p=>p.cls==='Y'&&!p.tin&&p.psize===1&&!p.ssr.length&&!p.child);if(!c.length)return null;const p=pick(c);p.evx=1;p.lock=true;p.pci=p.pbag=p.psec=FAR;if(!p.bags){p.bags=1;p.tags=[tag()]}return{p:p.id}},
+    fire(ev){const p=P(ev.d.p),now=NOW();p.lock=false;p.pci=now;p.pbag=now+kMs(1);p.psec=S.B0?now+.25*S.D:Math.max(now+kMs(4),S.T0+S.P+.15*S.D);
+      return `${nm(p)} (${p.seat}) checked in late at the counter with ${sbag(p.bags)}. On the way to security.`}},
+  reseat:{lvl:'info',ph:'pre',f:[.2,.8],title:'Seat change',setup:()=>({}),
+    fire(){const fr=freeY().filter(s=>!EXIT.includes(parseInt(s,10)));const c=cand(p=>p.cls==='Y'&&p.psize===1&&!p.brd&&!p.child);if(!fr.length||!c.length)return null;
+      const p=pick(c),s=pick(fr),old=p.seat;p.evx=1;p.seat=s;p.row=parseInt(s,10);if(p.grp)p.grp=seatGrp(p);return `${nm(p)} moved from ${old} to ${s} on request (seat was free).`}},
+  gateBags:{lvl:'info',ph:'board',f:[.55,.75],title:'Gate delivery',
+    setup(){return S.pax.length/(S.capC+S.capY)>.8?{}:null},
+    fire(){const n=ri(3,11);S.gateBags+=n;return `Overhead bins full – ${pl(n,'cabin bag')} tagged at the aircraft door and loaded into the hold.`}},
+  wchrAdded:{lvl:'info',ph:'pre',f:[.2,.7],title:'PRM request',
+    setup(){const c=cand(p=>!p.child&&!p.ssr.length&&!EXIT.includes(p.row)&&!p.tin);if(!c.length)return null;const p=pick(c);p.evx=1;return{p:p.id}},
+    fire(ev){const p=P(ev.d.p);p.ssr.push('WCHR');if(!p.brd)p.grp=0;return `Additional WCHR requested for ${nm(p)} (${p.seat}). PRM service will bring the pax to the aircraft door.`}},
+  standby:{lvl:'info',ph:'pre',f:[.3,.85],title:'Standby accepted',
+    setup(){return freeY().length?{}:null},
+    fire(){const fr=freeY();if(!fr.length)return null;const p=newPax('Y',pick(fr));return `Standby pax accepted: ${nm(p)}, seat ${p.seat}, no hold baggage.`}},
+  inboundLate:{lvl:'info',ph:'board',f:[.15,.35],title:'Late inbound',
+    setup(){const c=cand(p=>p.tin);if(!c.length)return null;const k=pick(c).tin;const g=c.filter(p=>p.tin===k).slice(0,4);g.forEach(p=>{p.evx=1;p.lock=true;p.psec=FAR});return{p:g.map(p=>p.id),k}},
+    fire(ev){const fl=S.inb.find(x=>x.k===ev.d.k);ev.d.p.forEach(id=>{const p=P(id);p.lock=false;p.psec=NOW()+(.25+R()*.2)*S.D});
+      return `Inbound ${fl.flt} from ${fl.city} arrived late. ${pl(ev.d.p.length,'transfer pax')} on their way – expected to make it.`}},
+  jumpseat:{lvl:'req',ph:'pre',f:[.2,.8],title:'Jumpseat request',
+    setup(){const m=person(chance(.6)?'de':S.plang(),chance(.7)?'m':'f');return{n:m.last+'/'+m.first,r:pick(['First Officer','First Officer','Captain','Senior First Officer'])}},
+    fire(ev){ev.opts=[{id:'yes',l:'Accept',c:'n'},{id:'no',l:'Decline',c:''}];return `Off-duty ${ev.d.r} ${ev.d.n} (${S.code}) requests the cockpit jumpseat to ${getAp(S.d).c}. Crew ID and authorisation checked by the gate.`},
+    opt(ev,o){if(o==='yes'){S.js=ev.d.n;logL('ok',`Jumpseat accepted: ${ev.d.r} ${ev.d.n}.`)}else logL('log','Jumpseat request declined.')}},
+  noShow:{lvl:'info',ph:'board',f:[.88,.92],title:'No-show',
+    setup(){const c=cand(p=>p.cls==='Y'&&!p.bags&&p.psize===1&&!p.tin&&p.pci<S.T0-3*60*MIN);if(!c.length)return null;const g=shuffle(c).slice(0,ri(1,2));g.forEach(p=>{p.evx=1;p.stuck='sec'});return{p:g.map(p=>p.id)}},
+    fire(ev){const g=ev.d.p.map(P).filter(p=>!p.off&&!p.brd);if(!g.length)return null;g.forEach(p=>p.off='noshow');
+      return `No-show: ${g.map(nm).join(', ')} (online check-in, no hold baggage) – removed from the manifest.`}},
+  missingPax:{lvl:'dec',ph:'board',f:[.84,.88],title:'Missing passenger',
+    setup(){let c=cand(p=>p.cls==='Y'&&!p.tin&&!p.child&&!p.ssr.length&&p.bags>0);if(!c.length)c=cand(p=>!p.tin&&!p.child&&!p.ssr.length);if(!c.length)return null;
+      const p=pick(c);p.evx=1;if(!p.bags){p.bags=1;p.tags=[tag()];p.pbag=p.pci+60000}p.stuck=chance(.5)?'gate':'sec';return{p:p.id,stage:1}},
+    fire(ev){const p=P(ev.d.p);
+      ev.opts=ev.d.stage===1?[{id:'wait',l:'Wait 5 min',c:'n'},{id:'off',l:`Offload pax & ${sbag(p.bags)}`,c:'r'}]:[{id:'wait',l:'Wait another 5 min',c:''},{id:'off',l:`Offload ${sbag(p.bags)}`,c:'r'}];
+      if(ev.d.stage>1)return `Still no sign of ${nm(p)} (${p.seat}). ${sbag(p.bags)} in the hold.`;
+      return `${nm(p)} (${p.seat}) checked in with ${sbag(p.bags)} ${p.stuck==='gate'?`and passed security at ${p.sec?zt(p.sec):'–'}`:'but has not passed security'}. Not at the gate after the final call.`},
+    opt(ev,o){const p=P(ev.d.p);if(o==='wait'){S.delay+=5;addTask('waitMissing',`Waiting for ${p.last}`,kMs(5),{ev:ev.id});logL('log',`Waiting 5 min for ${nm(p)}.`)}
+      else{p.off='offloaded';offloadBags(p,'Missing passenger')}}},
+  transferLate:{lvl:'dec',ph:'board',f:[.4,.6],title:'Late passengers',
+    setup(){let g,hub=false,k=null;
+      const tc=cand(p=>p.tin);if(tc.length>=2){k=pick(tc).tin;g=tc.filter(p=>p.tin===k);if(g.length<2)g=null;else hub=true}
+      if(!g){const c=cand(p=>p.cls==='Y'&&p.psize===1&&!p.tin&&!p.ssr.length&&!p.child);if(c.length<3)return null;g=shuffle(c).slice(0,ri(2,4))}
+      g=g.slice(0,6);g.forEach(p=>{p.evx=1;p.lock=true;p.psec=FAR;if(hub)p.pbag=FAR;else p.pci=Math.min(p.pci,S.T0-20*MIN)});return{p:g.map(p=>p.id),hub,k}},
+    fire(ev){const g=ev.d.p.map(P),b=g.reduce((a,p)=>a+p.bags,0),m=ri(8,15);ev.d.m=m;
+      ev.opts=[{id:'wait',l:`Wait ~${m} min`,c:'n'},{id:'go',l:'Close without them',c:'r'}];
+      if(ev.d.hub){const fl=S.inb.find(x=>x.k===ev.d.k);return `Inbound ${fl.flt} from ${fl.city} is late on stand. ${pl(g.length,'transfer pax')} (${sbag(b)}) expected at the gate in approx. ${m} min. Their bags are not loaded yet.`}
+      return `${pl(g.length,'checked-in pax')} (${sbag(b)} loaded) are still stuck in a long security queue. Estimated at the gate in approx. ${m} min.`},
+    opt(ev,o){const g=ev.d.p.map(P);if(o==='wait'){S.delay+=ev.d.m;addTask('arrive',`Waiting for ${pl(g.length,'pax')}`,kMs(ev.d.m),{p:ev.d.p});logL('log',`Waiting ~${ev.d.m} min for ${pl(g.length,'pax')}.`)}
+      else{g.forEach(p=>{p.off=ev.d.hub?'rebooked':'offloaded'});
+        if(ev.d.hub)logL('log',`${pl(g.length,'pax')} rebooked onto a later flight by the transfer desk. No bags to offload.`);
+        else offloadList(g,'Late passengers')}}},
+  disruptive:{lvl:'dec',ph:'board',f:[.25,.55],title:'Disruptive passenger',
+    setup(){const c=cand(p=>!p.child&&p.cls==='Y'&&!p.ssr.length&&!p.tin);if(!c.length)return null;const p=pick(c);p.evx=1;p.hold=true;return{p:p.id,st:1}},
+    fire(ev){const p=P(ev.d.p);
+      if(ev.d.st===2){ev.opts=[{id:'off',l:'Offload pax',c:'r'},{id:'keep',l:'Keep – crew monitors',c:''}];return `Purser: ${nm(p)} (${p.seat}) is disruptive on board and refuses crew instructions.`}
+      ev.opts=[{id:'deny',l:'Deny boarding',c:'r'},{id:'ok',l:'Accept – may board',c:'n'}];return `Gate agent: ${nm(p)} (${p.seat}) appears heavily intoxicated and is behaving aggressively towards staff.`},
+    opt(ev,o){const p=P(ev.d.p);
+      if(o==='deny'||o==='off'){if(o==='off'){p.brd=null;S.delay+=4}p.off=o==='deny'?'denied':'offloaded';p.hold=false;offloadBags(p,'Disruptive passenger')}
+      else if(o==='ok'){p.hold=false;p.slot=NOW();logL('log',`${nm(p)} accepted for boarding.`);if(chance(.35))addEvent('disruptive',{p:p.id,st:2},NOW()+.15*S.D)}
+      else logL('log',`${nm(p)} stays on board – cabin crew monitors.`)}},
+  medical:{lvl:'dec',ph:'board',f:[.2,.5],title:'Medical',
+    setup(){const c=cand(p=>!p.child&&!p.ssr.length&&!p.tin);if(!c.length)return null;const p=pick(c);p.evx=1;p.hold=true;return{p:p.id}},
+    fire(ev){const p=P(ev.d.p);ev.opts=[{id:'med',l:'Call medical service',c:'n'},{id:'no',l:'Do not carry',c:'r'}];return `${nm(p)} (${p.seat}) reports dizziness and feeling unwell at the gate.`},
+    opt(ev,o){const p=P(ev.d.p);if(o==='med'){const m=ri(8,15);S.delay+=m;addTask('medic',`Medical check – ${p.last}`,kMs(m),{pid:p.id});logL('log',`Medical service called for ${nm(p)} (approx. ${m} min).`)}
+      else{p.off='offloaded';p.hold=false;offloadBags(p,'Medical')}}},
+  overbooked:{lvl:'dec',ph:'pre',f:[.3,.7],title:'Economy oversold',
+    setup(){return freeY().length<=1?{n:ri(1,2)}:null},
+    fire(ev){const n=ev.d.n,fc=freeC().length;ev.opts=[];if(fc>=n)ev.opts.push({id:'up',l:`Upgrade ${n} to Business`,c:'n'});ev.opts.push({id:'vol',l:'Search volunteers (+5 min)',c:''},{id:'dbc',l:'Deny boarding',c:'r'});
+      return `Economy is oversold by ${n}. ${fc>=n?`${pl(fc,'Business seat')} free. `:''}Gate needs your decision.`},
+    opt(ev,o){const n=ev.d.n;
+      if(o==='up'){const fc=freeC();let c=S.pax.filter(p=>p.cls==='Y'&&!p.off&&!p.brd&&p.psize===1&&!p.child&&!p.ssr.length).sort((a,b)=>(b.tier?1:0)-(a.tier?1:0));const ups=c.slice(0,n);
+        ups.forEach((p,i)=>{const old=p.seat;if(!p.cls0)p.cls0=p.cls;p.cls='C';p.seat=fc[i];p.row=parseInt(fc[i],10);if(p.grp)p.grp=seatGrp(p);const np=newPax('Y',old);logL('log',`Upgrade: ${nm(p)} → ${p.seat}. ${nm(np)} gets ${old}.`)})}
+      else if(o==='vol'){S.delay+=5;addTask('volunteers','Searching volunteers',kMs(5),{n})}
+      else logL('log',`${pl(n,'pax')} denied boarding involuntarily – EU261 compensation handled by ground.`)}},
+  bagMismatch:{lvl:'dec',ph:'board',f:[.6,.8],title:'Bag reconciliation',setup:()=>({}),
+    fire(ev){ev.d.tag=tag();S.extraBags=(S.extraBags||0)+1;S.extraCpt=pick([1,3,4,4,5]);ev.opts=[{id:'off',l:'Offload bag',c:'r'},{id:'chk',l:'Ask ground to verify (+3 min)',c:''}];
+      return `Bag ${ev.d.tag} is loaded but no matching passenger is on board (pax rebooked earlier today).`},
+    opt(ev,o){if(o==='off')offloadBags(null,'Bag reconciliation');else{S.delay+=3;addTask('verify','Bag check by ground',kMs(3),{})}}},
+  mealMissing:{lvl:'req',ph:'board',f:[.3,.7],title:'Special meal missing',
+    setup(){const c=cand(p=>p.meal&&p.meal!=='CHML');if(!c.length)return null;const p=pick(c);p.evx=1;return{p:p.id}},
+    fire(ev){const p=P(ev.d.p);ev.opts=[{id:'order',l:'Order from catering (+5 min)',c:'n'},{id:'alt',l:'Offer an alternative',c:''}];
+      return `Purser: the ${p.meal} (${MEAL_TXT[p.meal]}) for ${nm(p)} (${p.seat}) is not on board.`},
+    opt(ev,o){const p=P(ev.d.p);if(o==='order'){S.delay+=5;addTask('meal',`Catering – ${p.meal} for ${p.seat}`,kMs(5),{pid:p.id})}else logL('log',`Cabin crew offers ${p.last} an alternative meal.`)}},
+  /* ---- operational situations ---- */
+  ctot:{lvl:'info',ph:'pre',f:[.1,.45],title:'OPS · ATC slot',ops:1,setup:()=>({}),
+    fire(ev){const ctot=r5(S.f.std+ri(10,25)*MIN);S.ops.ctot=ctot;S.ops.tobt=ctot-15*MIN;addEvent('slotRisk',{});
+      return `Flow restrictions: CTOT ${hm(ctot)}Z. Doors should be closed by ${hm(S.ops.tobt)}Z to make the slot.`}},
+  slotRisk:{lvl:'dec',ph:'board',f:[.45,.6],title:'OPS · Slot at risk',ops:1,setup:()=>({}),
+    fire(ev){if(!S.ops.ctot)return null;const est=simT(etaDone().t)+4*MIN;if(est<=S.ops.tobt)return null;ev.d.est=est;
+      ev.opts=[{id:'exp',l:'Expedite boarding',c:'n'},{id:'ext',l:'Ask ATC for an extension',c:''},{id:'acc',l:'Accept a later slot',c:'r'}];
+      return `Doors estimated ${hm(est)}Z, slot needs doors closed by ${hm(S.ops.tobt)}Z (CTOT ${hm(S.ops.ctot)}Z).`},
+    opt(ev,o){const now=NOW();
+      if(o==='exp'){S.pax.forEach(p=>{if(!p.off&&p.brd==null&&p.slot!=null&&p.slot>now)p.slot=now+(p.slot-now)*.6});S.ops.exp=true;logL('log','Gate calls all remaining groups – boarding expedited.')}
+      else if(o==='ext'){if(chance(.5)){S.ops.ctot+=10*MIN;S.ops.tobt+=10*MIN;logL('ok',`ATC: slot extended – new CTOT ${hm(S.ops.ctot)}Z.`,'OPS · ATC slot')}
+        else{S.ops.ctot+=25*MIN;S.ops.tobt+=25*MIN;S.delay+=15;logL('info',`ATC: extension refused – new CTOT ${hm(S.ops.ctot)}Z.`,'OPS · ATC slot')}}
+      else{S.ops.ctot+=30*MIN;S.ops.tobt+=30*MIN;S.delay+=20;logL('info',`New slot requested – CTOT ${hm(S.ops.ctot)}Z.`,'OPS · ATC slot')}}},
+  storm:{lvl:'info',ph:'board',f:[.15,.45],title:'OPS · Thunderstorm',ops:1,setup:()=>({}),
+    fire(){const m=ri(10,20);addTask('ramp','Ramp closed – lightning',kMs(m),{});S.ops.storm=true;S.delay+=Math.max(0,m-ri(5,9));
+      return `Lightning within 5 km – ramp closed for approx. ${m} min. Baggage loading and fuelling are suspended, boarding via the jet bridge continues.`}},
+  deice:{lvl:'dec',ph:'pre',f:[.2,.7],title:'OPS · De-icing',ops:1,
+    setup(){const m=new Date(S.f.std).getUTCMonth(),o=getAp(S.o);return [10,11,0,1,2].includes(m)&&(o.la==null||o.la>40)?{}:null},
+    fire(ev){ev.d.oat=-ri(0,6);ev.opts=[{id:'stand',l:'De-ice on stand (+8 min)',c:'n'},{id:'pad',l:'Remote de-icing pad',c:''}];
+      return `Snow showers, OAT ${ev.d.oat} °C – the aircraft needs de-icing before departure. De-icing on stand after doors closed, or on the remote pad after pushback.`},
+    opt(ev,o){S.ops.deice=o;if(o==='stand'){S.delay+=8;logL('log','De-icing on stand ordered – after doors closed.')}else{S.delay+=4;logL('log','Remote de-icing pad requested – after pushback.')}}},
+  gateChange:{lvl:'info',ph:'pre',f:[.15,.5],title:'OPS · Gate change',ops:1,setup:()=>(S.gate?{}:null),
+    fire(){const d=getAp(S.d);let g,t=0;do{g=HUB[S.o]?gateFor(S.o,d):S.gate.charAt(0)+ri(1,40);t++}while(g===S.gate&&t<10);
+      const old=S.gate,now=NOW();S.gate=g;S.walkMin=walkFor(S.o,g,d.s&&getAp(S.o).s);let n=0;
+      S.pax.forEach(p=>{if(!p.off&&p.gt!=null&&p.brd==null){p.ws=now;p.gt=null;p.walk=walkMs()*.8;n++}});S.delay+=ri(1,4);
+      return `Aircraft moved to another stand: gate ${old} → ${g}. ${pl(n,'passenger')} at the gate walk to the new gate (≈ ${S.walkMin} min).`}},
+  catering:{lvl:'info',ph:'board',f:[.2,.5],title:'OPS · Catering delayed',ops:1,setup:()=>({}),
+    fire(){const m=ri(8,15);addTask('catering','Catering loading',kMs(m),{});S.delay+=ri(2,6);
+      return `Catering truck arrived late – loading in progress for approx. ${m} min. Doors can only be closed after catering is complete.`}},
+  crewSick:{lvl:'dec',ph:'pre',f:[.15,.5],title:'OPS · Cabin crew',ops:1,setup:()=>({}),
+    fire(ev){const c=S.crew.filter(x=>x.role!=='Purser'&&!x.out);if(!c.length)return null;const m=pick(c);ev.d.i=S.crew.indexOf(m);m.out='sick';
+      ev.opts=[{id:'min',l:'Continue with 4 cabin crew',c:'n'},{id:'stby',l:'Call standby crew (+15 min)',c:''}];
+      return `${m.n} (${m.pos}) reported sick. 4 cabin crew remain – the legal minimum for 180 seats (1 per 50 seats). Service will be slower.`},
+    opt(ev,o){if(o==='min'){S.ops.mincrew=true;logL('log','Departure with minimum cabin crew (4).')}
+      else{S.delay+=15;addTask('standby','Standby crew on the way',kMs(15),{i:ev.d.i})}}}};
+const OPS={ctot:3,storm:1.5,deice:2,gateChange:1.5,catering:1.5,crewSick:1};
+const YEL={lateCheckin:2,reseat:1,gateBags:2,wchrAdded:1.2,standby:1,inboundLate:1.5,jumpseat:1,noShow:2,mealMissing:1.2};
+const RED={missingPax:3,transferLate:2,disruptive:1.4,medical:1.4,overbooked:1,bagMismatch:1.4};
+function planEvents(lvl){
+  const r=R();let ny=0,nr=0;
+  if(lvl==='calm'){if(r<.75){}else if(r<.97)ny=1;else nr=1}
+  else if(lvl==='turb'){if(r<.1){}else if(r<.4)ny=ri(1,2);else{nr=ri(1,2);ny=ri(1,2)}}
+  else{if(r<.5){}else if(r<.85)ny=ri(1,2);else{nr=1;ny=ri(0,2)}}
+  const add=(pool,cnt)=>{const p={...pool};for(let i=0;i<cnt;i++){let tries=0;while(tries++<8&&Object.keys(p).length){const t=wpick(p);delete p[t];const d=EV[t].setup();if(d){addEvent(t,d);break}}}};
+  add(RED,nr);add(YEL,ny);
+  const no=lvl==='calm'?(chance(.1)?1:0):lvl==='turb'?(chance(.6)?ri(1,2):0):(chance(.33)?1:0);add(OPS,no);
+  S.plan={ny,nr,no}}
+function addEvent(type,d,abs){const e=EV[type];S.events.push({id:++S.uid,type,ph:abs?'abs':e.ph,at:abs||null,f:e.f[0]+R()*(e.f[1]-e.f[0]),fired:false,open:false,d,opts:null,txt:'',title:e.title,lvl:e.lvl})}
+/* ---------- messages (gate, purser, ramp, OCC, ACARS) ---------- */
+const CH={gate:'Gate',purser:'Purser',ramp:'Ramp',occ:'OCC',acars:'ACARS'};
+const SENDER={lateCheckin:'gate',reseat:'gate',gateBags:'ramp',wchrAdded:'gate',standby:'gate',inboundLate:'occ',jumpseat:'gate',noShow:'gate',mealMissing:'purser',missingPax:'gate',transferLate:'gate',disruptive:'gate',medical:'gate',overbooked:'gate',bagMismatch:'ramp',ctot:'occ',slotRisk:'occ',storm:'ramp',deice:'occ',gateChange:'occ',catering:'ramp',crewSick:'occ'};
+function msg(ch,txt,o){if(!S)return;o=o||{};S.msgs=S.msgs||[];S.unread=S.unread||{};
+  S.msgs.push({id:++S.uid,t:NOW(),ch,out:!!o.out,txt,pr:o.pr||null,dec:!!o.dec});if(S.msgs.length>300)S.msgs.shift();
+  if(!o.out&&!(UI.tab==='msg'&&(UI.ch===ch||UI.ch==='all')))S.unread[ch]=(S.unread[ch]||0)+1}
+const nmS=p=>`${p.last}/${p.first.charAt(0)} ${p.seat}`;
+const QM={
+  gate:[{id:'missing',l:'How many pax are still missing?'},
+    {id:'checkin',l:'Check-in and bag drop status?',on:()=>S.phase==='prep'},
+    {id:'prm',l:'PRM status?',on:()=>S.phase!=='complete'&&S.pax.some(p=>!p.off&&p.ssr.some(x=>/WCH/.test(x)))},
+    {id:'final',l:'Please make a final call',on:()=>S.phase!=='complete'&&S.pax.some(p=>!p.off&&p.gt==null&&p.brd==null)},
+    {id:'hold',l:()=>S.paused?'Resume boarding':'Hold boarding',on:()=>S.phase==='boarding'},
+    {id:'exp',l:'Expedite – call all remaining groups',on:()=>S.phase==='boarding'&&!S.paused}],
+  purser:[{id:'cabin',l:'Cabin status?'},
+    {id:'head',l:'Please do a headcount',on:()=>S.phase!=='prep'},
+    {id:'bins',l:'How full are the overhead bins?',on:()=>S.phase!=='prep'},
+    {id:'meals',l:'Special meals on board?'}],
+  ramp:[{id:'loaded',l:'Bags loaded?'},{id:'count',l:'Final bag count?'},
+    {id:'stroll',l:'Please take the strollers at the door',on:()=>!S.strollAck&&S.pax.some(p=>!p.off&&p.inf)}],
+  occ:[{id:'protect',l:'Can you protect the tightest connection?',on:()=>conxGroups().some(g=>g.st!=='ok'&&!g.prot)},
+    {id:'slot',l:'Request slot improvement',on:()=>S.ops&&S.ops.ctot&&!S.ops.slot&&!S.ops.impr},
+    {id:'delay',l:'Any delay information?'}],
+  acars:[{id:'ls',l:()=>S.cl&&S.cl.lmc?'Request final loadsheet':'Request preliminary loadsheet'},{id:'pil',l:'Request PIL'},{id:'ld',l:'Request load distribution'}]};
+const QDELAY={gate:[6,14],purser:[8,18],ramp:[10,22],occ:[18,40],acars:[3,6]};
+function sendQ(ch,q){const d=QM[ch].find(x=>x.id===q);if(!d)return;const l=typeof d.l==='function'?d.l():d.l;
+  msg(ch,l,{out:true});const[a,b]=QDELAY[ch];let ms=ri(a,b)*1000*Math.max(S.k,.5);if(q==='head')ms+=kMs(1.5);if(q==='hold')ms=3000;
+  S.pend=S.pend||[];S.pend.push({at:NOW()+ms,ch,q});S.rev++;save();renderSide()}
+function reply(ch,q){const now=NOW(),on=S.pax.filter(p=>!p.off),c=counts();let t='';
+  if(ch==='gate'){
+    if(q==='missing'){
+      if(S.phase==='prep'){const l=on.filter(p=>p.gt==null);const ns=l.filter(p=>p.ci==null).length,sec=l.filter(p=>p.ci!=null&&p.sec==null).length,wk=l.filter(p=>p.sec!=null).length;
+        t=l.length?`${pl(l.length,'pax')} not at the gate yet: ${ns} not checked in, ${sec} before security, ${wk} on the way to the gate.`:'Everybody is at the gate.'}
+      else{const l=on.filter(p=>p.brd==null);
+        t=l.length?`${l.length} not boarded: ${l.slice(0,6).map(p=>`${nmS(p)} (${p.gt!=null?'at gate':p.sec!=null?'walking':p.ci!=null?'before security':'not checked in'})`).join(', ')}${l.length>6?' …':''}`:'All passengers are on board.'}}
+    else if(q==='checkin'){t=`Checked in ${c.ci}/${c.on}, ${c.bagsDropped}/${c.bagsBooked} bags dropped, ${c.sec} through security, ${c.gate} at the gate.`}
+    else if(q==='prm'){const l=on.filter(p=>p.ssr.some(x=>/WCH/.test(x)));t=l.map(p=>`${p.ssr.find(x=>/WCH/.test(x))} ${nmS(p)}: ${p.brd!=null?'on board':p.gt!=null?'at the gate, pre-boarding':'assistance on the way'}`).join(' · ')||'No PRM passengers.'}
+    else if(q==='final'){let n=0;on.forEach(p=>{if(p.brd!=null)return;if(p.sec!=null&&p.gt==null){p.walk=Math.max(5000,p.walk*.7);n++}else if(p.sec==null&&!p.stuck&&!p.lock&&p.psec>now){p.psec=now+(p.psec-now)*.6;n++}});
+      t=n?`Final call made. ${pl(n,'pax')} on the way.`:'Final call made – nobody responded so far.'}
+    else if(q==='hold'){if(S.paused){const d=now-S.paused;S.pax.forEach(p=>{if(p.brd==null&&p.slot!=null&&p.slot>=S.paused-1000)p.slot+=d});if(S.gcalls)S.gcalls.forEach(g=>{if(g[1]>=S.paused)g[1]+=d});S.paused=null;t='Boarding resumed.';logL('log','Boarding resumed.')}
+      else{S.paused=now;t='Boarding on hold. Passengers are waiting at the gate.';logL('log','Boarding put on hold.')}}
+    else if(q==='exp'){S.pax.forEach(p=>{if(!p.off&&p.brd==null&&p.slot!=null&&p.slot>now)p.slot=now+(p.slot-now)*.6});t='All remaining groups called. Boarding speeds up.';logL('log','Gate calls all remaining groups.')}}
+  else if(ch==='purser'){
+    if(q==='cabin'){t=S.phase==='prep'?`Cabin prepared for boarding. ${S.tasks.some(x=>!x.done&&x.type==='catering')?'Catering is still loading.':'Catering complete.'} ${S.crew.filter(m=>!m.out).length} cabin crew on board.`
+      :S.phase==='boarding'?`${c.brd} pax seated, boarding group ${curGroup()??'–'} coming in. ${S.paused?'Boarding is on hold.':'All fine so far.'}`
+      :S.cl&&S.cl.cabin?'Cabin is ready.':'Final cabin checks, ready in a moment.'}
+    else if(q==='head'){t=`Headcount ${c.brd}${c.inf?` + ${c.inf} INF`:''}. Gate figure ${c.brd} – ${S.phase==='complete'&&S.cl&&S.cl.hc===1?'one passenger difference, we recount.':'matches.'}`}
+    else if(q==='bins'){const pc=clamp(Math.round(c.brd/(S.capC+S.capY)*115),0,100);t=S.gateBags?`Bins are full – the gate tagged ${pl(S.gateBags,'cabin bag')} for the hold.`:`Overhead bins about ${pc} % full.`}
+    else if(q==='meals'){const ml={};on.forEach(p=>{if(p.meal)ml[p.meal]=(ml[p.meal]||0)+1});const miss=S.events.find(e=>e.type==='mealMissing'&&e.fired&&!e.skipped);
+      t=(Object.keys(ml).length?'Loaded: '+Object.entries(ml).map(([k,v])=>`${v} ${k}`).join(', ')+'.':'No special meals on this flight.')+(miss?` The ${P(miss.d.p).meal} for ${P(miss.d.p).seat} ${miss.open?'is missing':'was handled'}.`:'')}}
+  else if(ch==='ramp'){const hc=holdCounts(),tot=hc[1]+hc[3]+hc[4]+hc[5];
+    if(q==='loaded'){const exp=on.filter(p=>p.bags&&p.bag==null).reduce((a,p)=>a+p.bags,0);
+      t=`${S.ops&&S.ops.storm?'Loading suspended (lightning). ':''}Loaded: CPT1 ${hc[1]} · CPT3 ${hc[3]} · CPT4 ${hc[4]} · CPT5 ${hc[5]} = ${tot} pcs.${exp?` ${pl(exp,'bag')} still expected from the counters.`:''}`}
+    else if(q==='count'){t=`${tot} pcs on board ≈ ${(tot*BAGKG).toLocaleString('en-US')} kg${S.gateBags?`, incl. ${S.gateBags} gate bags`:''}${S.offBags?`, ${S.offBags} offloaded`:''}.`}
+    else if(q==='stroll'){S.strollAck=true;t=`OK, we take the strollers at L1 and load them in CPT 5.`}}
+  else if(ch==='occ'){
+    if(q==='protect'){const g=conxGroups().filter(x=>x.st!=='ok'&&!x.prot).sort((a,b)=>a.buf-b.buf)[0];
+      if(!g)t='No critical connections at the moment.';else{const fl=S.onw.find(x=>x.k===g.k);
+        if(chance(g.st==='tight'?.75:.5)){const m=ri(10,15);fl.dep+=m*MIN;fl.prot='held';t=`${g.flt} to ${g.city} will wait up to ${m} min for your ${pl(g.pax.length,'pax')}.`;logL('ok',t,'OCC · Connection')}
+        else{fl.prot='rebook';fl.alt=r5(fl.dep+ri(90,240)*MIN);t=`Not possible for ${g.flt}. ${pl(g.pax.length,'pax')} will be rebooked onto the next flight at ${lt(fl.alt,AP[S.d].tz)} LT.`;logL('info',t,'OCC · Connection')}}}
+    else if(q==='slot'){S.ops.impr=true;if(chance(.35)){const m=pick([5,10]);S.ops.ctot-=m*MIN;S.ops.tobt-=m*MIN;t=`Slot improved by ${m} min – new CTOT ${hm(S.ops.ctot)}Z.`;logL('ok',t,'OPS · ATC slot')}else t=`No improvement available. CTOT stays ${hm(S.ops.ctot)}Z.`}
+    else if(q==='delay'){t=S.delay?`Current delay +${S.delay} min. Reasons: ${[...new Set(S.dec.map(d=>d.title))].slice(0,3).join(', ')||'ground handling'}.`:'No delay expected – you are on schedule.';if(S.ops&&S.ops.ctot)t+=` CTOT ${hm(S.ops.ctot)}Z.`}}
+  else if(ch==='acars'){
+    if(q==='ls'){const fin=!!(S.cl&&S.cl.lmc);msg('acars',`${fin?'Final':'Preliminary'} loadsheet received.`,{pr:{k:'Loadsheet',txt:lsText(fin)}});return}
+    if(q==='pil'){msg('acars','Passenger information list received.',{pr:{k:'PIL',txt:pilText()}});return}
+    if(q==='ld'){msg('acars','Load distribution received.',{pr:{k:'Load distribution',txt:ldText()}});return}}
+  if(t){msg(ch,t);if(UI.tab!=='msg')toast(`${CH[ch]}: ${t.length>90?t.slice(0,88)+'…':t}`);beep('info')}}
+/* ---------- weights (standard masses, A320 values set in this app) ---------- */
+const ACW={dow:42500,mzfw:62500,mtow:78000,mlw:66000,burn:2400};
+function weights(){const on=S.pax.filter(p=>!p.off),adults=on.filter(p=>!p.child).length,chd=on.filter(p=>p.child).length,inf=on.filter(p=>p.inf).length;
+  const hc=holdCounts(),bagPcs=hc[1]+hc[3]+hc[4]+hc[5],paxKg=adults*84+chd*35,bagKg=bagPcs*BAGKG,ttl=paxKg+bagKg;
+  const dow=+PREF.dow||ACW.dow,zfw=dow+ttl,trip=Math.round(((Math.max(30,S.block)-15)/60*ACW.burn+300)/10)*10,tof=+S.tof||Math.round((trip+2700)/100)*100,tow=zfw+tof,lw=tow-trip;
+  return{adults,chd,inf,hc,bagPcs,paxKg,bagKg,ttl,dow,zfw,trip,tof,tow,lw,tofEst:!S.tof}}
+const kg=n=>Math.round(n).toLocaleString('en-US');
+function lsText(fin){const w=weights(),o=getAp(S.o),d=getAp(S.d),L=(a,b,c)=>a.padEnd(24)+String(b).padStart(7)+(c?'  '+c:'');
+  const day=pad(new Date(S.f.std).getUTCDate());const ed=fin?'FINAL':'PRELIMINARY';
+  return [`LOADSHEET ${ed.padStart(20)} ${hm(simT(NOW())).replace(':','')}`,`${S.f.fno}/${day}  ${o.ia} ${d.ia}  A320  ${S.cRows*4}C${S.capY}Y`,'',
+   L('','WEIGHT','DISTRIBUTION'),L('LOAD IN COMPARTMENTS',w.bagKg,`1/${w.hc[1]*BAGKG} 3/${w.hc[3]*BAGKG} 4/${w.hc[4]*BAGKG} 5/${w.hc[5]*BAGKG}`),
+   L('PASSENGER/CABIN BAG',w.paxKg,`${w.adults}/${w.chd}/${w.inf}  TTL ${w.adults+w.chd}`),'',
+   L('TOTAL TRAFFIC LOAD',w.ttl),L('DRY OPERATING WEIGHT',w.dow),L('ZERO FUEL WEIGHT ACTUAL',w.zfw,`MAX ${ACW.mzfw}`),
+   L('TAKE OFF FUEL',w.tof,w.tofEst?'EST':''),L('TAKE OFF WEIGHT ACTUAL',w.tow,`MAX ${ACW.mtow}`),L('TRIP FUEL',w.trip,'EST'),L('LANDING WEIGHT ACTUAL',w.lw,`MAX ${ACW.mlw}`),'',
+   `UNDERLOAD BEFORE LMC ${Math.min(ACW.mzfw-w.zfw,ACW.mtow-w.tow,ACW.mlw-w.lw)}`,`LMC TOTAL ${fin&&S.cl?sg(lmc().kg):'-'}`,'',
+   `SI PAX STD MASS 84/35 KG  BAG 15 KG`,`   ${['WCHR','UMNR','INFT','PETC'].map(k=>{const n=S.pax.filter(p=>!p.off&&p.ssr.some(x=>x.startsWith(k.slice(0,3)))).length;return n?k+' '+n:''}).filter(Boolean).join('  ')||'NIL'}`,
+   `   TRIM AND CG PER EFB`,'',`PREPARED BY ${S.code} LOADCONTROL`,'END'].join('\n')}
+function pilText(){const on=S.pax.filter(p=>!p.off).sort((a,b)=>a.row-b.row||a.seat.localeCompare(b.seat)),o=getAp(S.o),d=getAp(S.d);
+  const ln=(p,t)=>`${p.seat.padEnd(4)} ${(p.last+'/'+p.first+' '+p.title).slice(0,26).padEnd(26)} ${t}`;let out=[`PASSENGER INFORMATION LIST`,`${S.f.fno} ${o.ia}-${d.ia}   PAX ${on.length}  INF ${on.filter(p=>p.inf).length}`,''];
+  const sec=(h,l)=>{if(l.length)out.push(h,...l,'')};
+  sec('-- SPECIAL SERVICE',on.filter(p=>p.ssr.length).map(p=>ln(p,p.ssr.join(' ')+(p.inf?' '+p.inf:''))));
+  sec('-- SPECIAL MEALS',on.filter(p=>p.meal).map(p=>ln(p,p.meal)));
+  sec('-- FREQUENT FLYER',on.filter(p=>p.tier==='HON'||p.tier==='SEN').map(p=>ln(p,p.tier)));
+  sec('-- EXIT ROWS',on.filter(p=>EXIT.includes(p.row)).map(p=>ln(p,'EXIT')));
+  sec('-- SHORT CONNECTIONS',conxGroups().filter(g=>g.st!=='ok').flatMap(g=>g.pax.map(p=>ln(p,`${g.flt} ${g.ia} ${lt(g.dep,AP[S.d].tz)}`))));
+  out.push('END');return out.join('\n')}
+function ldText(){const hc=holdCounts(),on=S.pax.filter(p=>p.bag!=null&&p.bags&&!p.bagOff);const L=(a,b)=>a.padEnd(10)+b;
+  const cnt=(k,f)=>on.filter(p=>p.cpt===k&&f(p)).reduce((a,p)=>a+p.bags,0);
+  return [`LOAD DISTRIBUTION`,`${S.f.fno}  BAGS ${hc[1]+hc[3]+hc[4]+hc[5]} PCS`,'',
+    L('CPT 1',`${String(hc[1]).padStart(3)} PCS ${String(hc[1]*BAGKG).padStart(5)} KG  PRIO ${cnt(1,isPrio)}`),
+    L('CPT 3',`${String(hc[3]).padStart(3)} PCS ${String(hc[3]*BAGKG).padStart(5)} KG`),
+    L('CPT 4',`${String(hc[4]).padStart(3)} PCS ${String(hc[4]*BAGKG).padStart(5)} KG  TRF ${cnt(4,p=>p.tin)}`),
+    L('CPT 5',`${String(hc[5]).padStart(3)} PCS ${String(hc[5]*BAGKG).padStart(5)} KG  GATE ${S.gateBags||0}`),'',
+    `OFFLOADED ${S.offBags||0} PCS`,...S.pax.filter(p=>p.bagOff).flatMap(p=>p.tags.map(t=>`  ${t} ${p.last}`)),'END'].join('\n')}
+function fireEvent(ev){
+  ev.fired=true;const e=EV[ev.type];const txt=e.fire(ev);
+  if(txt==null){ev.skipped=true;return}
+  ev.txt=txt;ev.ft=NOW();
+  const ch=ev.type==='disruptive'&&ev.d.st===2?'purser':(SENDER[ev.type]||'gate');
+  if(ev.opts){ev.open=true;msg(ch,txt,{dec:true});openDecision(ev,true)}
+  else{msg(ch,txt);logL('info',txt,ev.title);toast(ev.title+': '+txt);beep('info')}}
+function openDecision(ev,fresh){
+  if(!fresh){ev.txt=EV[ev.type].fire(ev);ev.ft=NOW();msg(SENDER[ev.type]||'gate',ev.txt,{dec:true})}
+  ev.open=true;beep('dec');
+  if(!modalOpen())showDecisionModal(ev)}
+function choose(evId,o){
+  const ev=S.events.find(e=>e.id===evId);if(!ev||!ev.open)return;
+  const op=ev.opts.find(x=>x.id===o);ev.open=false;
+  S.dec.push({t:NOW(),title:ev.title,txt:ev.txt,choice:op.l});
+  logL('done',ev.txt,ev.title+' → '+op.l);
+  EV[ev.type].opt(ev,o);
+  S.rev++;save();cloudQueue(true);closeModal();render();
+  const nx=S.events.find(e=>e.open);if(nx)showDecisionModal(nx)}
+
+/* ================= engine ================= */
+function startBoarding(){
+  if(S.phase!=='prep')return;
+  const now=NOW();S.phase='boarding';S.B0=now;
+  S.events.filter(e=>!e.fired&&e.ph==='pre').forEach(e=>{if(S.T0+e.f*S.P>now){e.ph='abs';e.at=now+(.05+R()*.35)*S.D}});
+  S.pax.forEach(p=>{if(p.off||p.lock||p.sec)return;const lim=Math.max(.1*S.D,.65*S.D-p.walk);if(p.psec>now+lim){p.psec=now+(.05+R()*.9)*lim;if(p.pci>p.psec-MIN)p.pci=p.psec-MIN;if(p.pbag&&p.pbag>p.psec-30000)p.pbag=p.psec-30000}});
+  const q=S.pax.filter(p=>!p.off);
+  const groups={};q.forEach(p=>(groups[p.grp]=groups[p.grp]||[]).push(p));
+  const chunks=[];Object.keys(groups).sort((a,b)=>a-b).forEach(g=>{const parties={};groups[g].forEach(p=>(parties[p.party]=parties[p.party]||[]).push(p));shuffle(Object.values(parties)).forEach(pt=>chunks.push({g:+g,pt}))});
+  const N=q.length,st=.04*S.D,span=.9*S.D-st,slotAt=i=>now+st+(N>1?i*span/(N-1):0);
+  // nominal call time per group, then realistic noise: some pax come early or late for their group
+  let idx=0;S.gcalls=[];const keyed=chunks.map(c=>{if(!S.gcalls.length||S.gcalls[S.gcalls.length-1][0]!==c.g)S.gcalls.push([c.g,slotAt(idx)-(c.g?0:st)]);
+    const k=c.g===0?idx:idx+(chance(.16)?(R()*.32-.12)*N:(R()-.5)*5);idx+=c.pt.length;return{c,k}});
+  keyed.sort((a,b)=>a.k-b.k);const order=keyed.flatMap(x=>x.c.pt);
+  order.forEach((p,i)=>{p.slot=slotAt(i)});S.gcalled=0;
+  logL('ok',`Boarding started (${SPEED_L[S.f.speed]}). ${pl(N,'pax')} expected.`);setTimeout(()=>cloudQueue(true),0);
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
+  S.rev++;save();render()}
+function tick(){
+  if(!S||S.phase==='closed'||S.archived)return;
+  const now=NOW();let ch=false;
+  if(S.pend&&S.pend.length){const due=S.pend.filter(x=>x.at<=now);if(due.length){S.pend=S.pend.filter(x=>x.at>now);due.forEach(x=>reply(x.ch,x.q));ch=true}}
+  for(const p of S.pax){
+    if(p.off)continue;
+    if(p.ci==null&&p.pci<=now){p.ci=Math.max(p.pci,S.T0-1440*MIN);if(p.seq==null)p.seq=++S.seq;ch=true}
+    if(p.bags&&p.bag==null&&p.pbag!=null&&p.pbag<=now&&p.ci!=null){p.bag=p.pbag;p.cpt=cptFor(p);ch=true}
+    if(p.sec==null&&p.ci!=null&&p.stuck!=='sec'&&p.psec<=now){p.sec=p.psec;ch=true}
+    if(p.sec!=null&&p.gt==null&&p.stuck!=='gate'&&(p.ws??p.sec)+p.walk<=now){p.gt=(p.ws??p.sec)+p.walk;ch=true}
+    if(S.phase==='boarding'&&!S.paused&&p.gt!=null&&p.brd==null&&!p.hold&&p.slot!=null){const t=Math.max(p.slot,p.gt);if(t<=now){p.brd=t;ch=true;if(p.ssr.includes('UMNR'))logL('log',`UMNR ${nm(p)} handed over to the cabin crew, documents on board.`)}}}
+  if(S.phase==='boarding'&&S.gcalls)while(S.gcalled<S.gcalls.length&&S.gcalls[S.gcalled][1]<=now){const g=S.gcalls[S.gcalled][0];logL('log',g===0?'Pre-boarding called (PRM, UMNR, families with infants).':`Boarding group ${g} called – ${GROUP_L[g]}.`);S.gcalled++;ch=true}
+  for(const ev of S.events){if(ev.fired)continue;
+    const at=ev.ph==='pre'?S.T0+ev.f*S.P:ev.ph==='abs'?ev.at:(S.B0!=null?S.B0+ev.f*S.D:null);
+    if(at!=null&&at<=now){fireEvent(ev);ch=true}}
+  for(const t of S.tasks){if(!t.done&&t.end<=now){t.done=true;TASK[t.type](t);ch=true}}
+  ch=checkConx()||ch;
+  if(S.phase==='boarding'&&!S.events.some(e=>e.open||(!e.fired&&(e.ph!=='pre')))&&!S.tasks.some(t=>!t.done)&&S.pax.every(p=>p.off||p.brd!=null)){
+    S.phase='complete';S.done=now;const on=S.pax.filter(p=>!p.off);logL('ok',`Boarding completed – ${pl(on.length,'pax')} on board.`);beep('info');toast('Boarding completed');ch=true;
+    S.cl={cabinAt:now+kMs(ri(2,4)),hc:chance(S.f.ev==='calm'?.03:S.f.ev==='turb'?.2:.08)?1:0,lmc:null,cabin:null,doors:null,readyAt:null,ready:null};setTimeout(()=>cloudQueue(true),0)}
+  if(S.phase==='complete'){if(!S.cl)S.cl={cabinAt:now,hc:0,lmc:null,cabin:null,doors:null,readyAt:null,ready:null};const cl=S.cl,c=counts();
+    if(!cl.cabin&&now>=cl.cabinAt){
+      if(cl.hc===1){cl.hc=2;S.delay+=2;cl.cabinAt=now+kMs(2);logL('info',`Purser headcount ${c.on-1}, gate figure ${c.on}. Cabin crew is recounting.`,'Headcount');msg('purser',`Headcount ${c.on-1}, gate says ${c.on}. We are recounting.`);toast('Headcount mismatch – recount');beep('info')}
+      else{cl.cabin=now;msg('purser',`Cabin ready${cl.hc===2?' after recount':''}. Headcount ${c.on}${c.inf?` + ${c.inf} INF`:''}, matches.`);logL('ok',`Purser: cabin ready${cl.hc===2?' after recount':''} – headcount ${c.on}${c.inf?` + ${c.inf} INF`:''} matches.`,'Cabin ready');toast('Cabin ready');beep('info')}
+      ch=true}
+    if(cl.doors&&!cl.ready&&now>=cl.readyAt){cl.ready=now;msg('ramp','Jet bridge removed. Ready for pushback when you are.');logL('ok','Jet bridge removed – ready for pushback.','Ready for pushback');toast('Ready for pushback');beep('info');ch=true;setTimeout(()=>cloudQueue(true),0)}}
+  if(ch){S.rev++;save();render()}else liveUpdate()}
+function conxGroups(){
+  if(!S.onw.length)return[];const mct=HUB[S.d].mct,eta=S.sta+S.delay*MIN;
+  return S.onw.map(fl=>{const pax=S.pax.filter(p=>p.tout===fl.k&&!p.off);const buf=Math.round((fl.dep-eta)/MIN);
+    return{...fl,pax,buf,st:fl.prot==='rebook'?'ok':buf<mct?'crit':buf<mct+15?'tight':'ok'}}).filter(g=>g.pax.length).sort((a,b)=>a.dep-b.dep)}
+function checkConx(){let ch=false;
+  for(const g of conxGroups()){const prev=S.cx[g.k];if(prev!==g.st){S.cx[g.k]=g.st;
+    if(prev&&g.st==='crit'){logL('info',`${pl(g.pax.length,'pax')} to ${g.city} (${g.flt}, dep ${lt(g.dep,AP[S.d].tz)} LT, gate ${g.gate}) – buffer now ${g.buf} min, below MCT.`,'Connection at risk');toast(`Connection at risk: ${g.flt} to ${g.city}`);beep('info')}
+    ch=true}}
+  return ch}
+function forceFinish(){
+  const left=S.pax.filter(p=>!p.off&&p.brd==null);
+  left.forEach(p=>{p.off='noshow';p.hold=false});
+  S.events.filter(e=>!e.fired).forEach(e=>{e.fired=true;e.skipped=true});
+  if(left.length&&!offloadList(left,'Boarding closed'))logL('log',`${pl(left.length,'pax')} not boarded – removed from the manifest (no hold baggage).`);
+  logL('ok','Boarding closed by the captain.');
+  S.rev++;save();render()}
+function closeFlight(){
+  if(S.archived){S.phase='closed';render();return}
+  S.phase='closed';S.closed=NOW();setTimeout(()=>cloudQueue(true),0);
+  const on=S.pax.filter(p=>!p.off),id='h'+Date.now();
+  archiveSave(id,S);
+  const h=store.get('bm.hist',[]);h.unshift({id,fno:S.f.fno,o:S.o,d:S.d,date:S.f.std,pax:on.length,delay:S.delay,dec:S.dec.length});
+  h.slice(12).forEach(x=>{if(x.id)archiveDel(x.id)});store.set('bm.hist',h.slice(0,12));savePrefs();
+  save();render()}
+/* completed flights are kept whole so they can be opened again later (device + Claude account) */
+const archRef=id=>CLOUD.db.doc('data/users/'+CLOUD.uid+'/arch-'+id);
+function archiveSave(id,st){const copy=JSON.parse(JSON.stringify(st));delete copy.archived;store.set('bm.arch.'+id,copy);
+  if(CLOUD.db)archRef(id).set({s:JSON.stringify(copy),saved:Date.now()}).catch(()=>{})}
+function archiveDel(id){store.del('bm.arch.'+id);if(CLOUD.db)archRef(id).delete().catch(()=>{})}
+async function archiveLoad(id){let st=store.get('bm.arch.'+id,null);if(st)return st;if(!CLOUD.db)return null;
+  try{const snap=await Promise.race([archRef(id).get(),new Promise(r=>setTimeout(()=>r(null),10000))]);
+    if(snap&&snap.exists){const d=snap.data()||{};st=d.s?JSON.parse(d.s):null;if(st)store.set('bm.arch.'+id,st);return st}}catch(e){}
+  return null}
+function save(){if(!S||S.archived)return;S.saved=Date.now();store.set('bm.state',S);cloudQueue()}
+/* cloud sync: keeps the flight in the viewer's private storage of this artifact, so it survives closing the app */
+const CLOUD={db:null,uid:null,busy:false,pend:false,t:null,pt:null};
+const flightRef=()=>CLOUD.db.doc('data/users/'+CLOUD.uid+'/flight');
+const prefsRef=()=>CLOUD.db.doc('data/users/'+CLOUD.uid+'/prefs');
+function savePrefs(){store.set('bm.prefs',PREF);store.set('bm.prefsT',Date.now());if(!CLOUD.db)return;clearTimeout(CLOUD.pt);
+  CLOUD.pt=setTimeout(()=>{prefsRef().set({prefs:PREF,hist:store.get('bm.hist',[]),saved:store.get('bm.prefsT',Date.now())}).catch(()=>{})},1500)}
+function cloudQueue(fast){if(!CLOUD.db)return;const due=Date.now()+(fast?400:4000);if(CLOUD.t&&CLOUD.due<=due)return;clearTimeout(CLOUD.t);CLOUD.due=due;CLOUD.t=setTimeout(cloudFlush,due-Date.now())}
+async function cloudFlush(){if(!CLOUD.db||(S&&S.archived))return;clearTimeout(CLOUD.t);CLOUD.t=null;if(CLOUD.busy){CLOUD.pend=true;return}CLOUD.busy=true;
+  const body=S?{s:JSON.stringify(S),saved:S.saved||Date.now()}:{s:'',saved:store.get('bm.clearedT',Date.now())};
+  try{await flightRef().set(body)}catch(e){if(e&&e.code==='unavailable'){CLOUD.pend=true}}
+  CLOUD.busy=false;if(CLOUD.pend){CLOUD.pend=false;setTimeout(cloudFlush,1500)}}
+function attachPlang(){if(S&&S.walkMin==null)S.walkMin=walkFor(S.o,S.gate,true);if(S&&!S.crew)makeCrew();if(S&&!S.ops)S.ops={};if(S)S.plang=()=>{const o=LANG[getAp(S.o).cc]||'intl',d=LANG[getAp(S.d).cc]||'intl',r=R();return r<.42?o:r<.77?d:r<.86?'de':'intl'}}
+async function cloudInit(){
+  try{if(!window.claude||!window.claude.use)return;const db=await window.claude.use('db'),u=await window.claude.use('user');if(!db||!u)return;const id=await u.id();if(!id)return;CLOUD.db=db;CLOUD.uid=id}catch(e){return}
+  let res=null;try{res=await Promise.race([Promise.all([flightRef().get(),prefsRef().get()]),new Promise(r=>setTimeout(()=>r(null),10000))])}catch(e){}
+  if(!res)return;const[fs,ps]=res;
+  if(ps&&ps.exists){const d=ps.data()||{};if((d.saved||0)>store.get('bm.prefsT',0)){if(d.prefs)PREF={...PREF,...d.prefs};if(Array.isArray(d.hist))store.set('bm.hist',d.hist);store.set('bm.prefs',PREF);store.set('bm.prefsT',d.saved)}}
+  const localT=S?(S.saved||0):store.get('bm.clearedT',0);
+  if(fs&&fs.exists){const d=fs.data()||{};
+    if((d.saved||0)>localT){let rs=null;try{rs=d.s?JSON.parse(d.s):null}catch(e){}
+      S=rs&&rs.v===1?rs:null;attachPlang();if(S)store.set('bm.state',S);else{store.del('bm.state');store.set('bm.clearedT',d.saved||0)}
+      UI={tab:'pax',filter:'todo',q:'',sel:null,shell:false,lastRev:-1};closeModal();render();
+      if(S&&S.events.some(e=>e.open))showDecisionModal(S.events.find(e=>e.open));
+      if(S)toast('Flight restored');return}
+    if((d.saved||0)<localT)cloudFlush()}
+  else if(S)cloudFlush()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&CLOUD.db&&CLOUD.t)cloudFlush()});
+
+/* ================= rendering ================= */
+const $=s=>document.querySelector(s);
+const root=$('#root');
+let UI={tab:'pax',filter:'todo',q:'',sel:null,shell:false,lastRev:-1};
+function render(){
+  if(!S){UI.shell=false;return renderSetup()}
+  if(S.phase==='closed'){UI.shell=false;return renderSummary()}
+  if(!UI.shell)renderShell();
+  renderHeader();renderTop();renderCabin();renderGroups();renderDecs();renderSide();renderDrawer();UI.lastRev=S.rev}
+function liveUpdate(){if(!S||S.phase==='closed'||!UI.shell)return;const now=NOW(),ph=phaseInfo();
+  const pill=$('#pill');if(pill&&pill.dataset.t!==ph.txt){renderHeader();return}
+  const sub=$('#phsub');if(sub)sub.textContent=ph.sub;const gc=$('#gclk');if(gc)gc.textContent=zt(now);
+  updCountdown();updEta();
+  for(const t of S.tasks){if(t.done)continue;const el=document.querySelector(`[data-task="${t.id}"]`);if(!el){renderDecs();break}
+    el.querySelector('time').textContent=mmss(t.end-now);el.querySelector('.prog i').style.width=clamp((now-t.start)/(t.end-t.start)*100,0,100)+'%'}}
+
+/* ---------- setup ---------- */
+function nextStd(){const d=new Date(Date.now()+50*MIN);d.setUTCSeconds(0,0);d.setUTCMinutes(Math.ceil(d.getUTCMinutes()/5)*5);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
+function seg(name,opts,val){return `<div class="seg" data-seg="${name}">${opts.map(([v,l,s])=>`<button type="button" class="${String(v)===String(val)?'on':''}" data-v="${v}">${l}${s?`<small>${s}</small>`:''}</button>`).join('')}</div>`}
+const ICO={conx:'<path d="M4 7h11l-3-3M20 17H9l3 3"/>',walk:'<circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2-6 3 3v3M9 12l2-4 4 2 2 3M11 8l-3 1-1 3"/>',snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',pass:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>',inb:'<path d="M3 17h18M6 13l4-1 7-6 2 1-5 6 4 1 1 2-9-1"/>',warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+const icon=k=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
+function renderSetup(){
+  const h=store.get('bm.hist',[]);
+  root.innerHTML=`<div class="setup">
+  <div class="shead"><div style="flex:1"><h1>Boarding Monitor</h1><p>${PREF.airline?esc(PREF.airline)+' · ':''}Gate and boarding control for your sim turnaround</p></div>${window.__account?`<div class="acct"><span>${esc(window.__account.email||'')}</span><button class="btn gh" data-act="signout">Sign out</button></div>`:''}</div>
+  <form class="sgrid2" id="sf" autocomplete="off" novalidate>
+   <div class="scol">
+    <section class="bp" aria-label="Flight">
+     <div class="bpap"><label for="f-from">From</label><input class="bpi" id="f-from" required list="aps" maxlength="4" placeholder="EDDF" value="${esc(PREF.from||'')}" autocapitalize="characters" spellcheck="false"><span class="bpc" id="c-from">ICAO or IATA</span></div>
+     <div class="bparr" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" transform="rotate(90 12 12)"/></svg></div>
+     <div class="bpap"><label for="f-to">To</label><input class="bpi" id="f-to" required list="aps" maxlength="4" placeholder="EDDM" autocapitalize="characters" spellcheck="false"><span class="bpc" id="c-to">ICAO or IATA</span></div>
+     <div class="perf" aria-hidden="true"></div>
+     <div class="stub">
+      <div><label for="f-fno">Flight</label><input id="f-fno" required placeholder="LH1114" value="${esc(PREF.fno||'')}" autocapitalize="characters" spellcheck="false"></div>
+      <div><label for="f-std">STD (UTC)</label><input id="f-std" type="time" required value="${nextStd()}"></div>
+      <div><label for="f-gate">Gate</label><input id="f-gate" maxlength="4" placeholder="auto" autocapitalize="characters" spellcheck="false"></div>
+      <div><label>Block</label><output id="o-block">–</output></div>
+     </div>
+    </section>
+    <div class="two2">
+     <section class="card sc"><h3>Load</h3>
+      <div class="stp"><div><b>Passengers</b><span>from your EFB</span></div><div class="stc"><button type="button" class="sb" data-step="f-pax" data-d="-1" aria-label="Fewer passengers">−</button><input id="f-pax" type="number" inputmode="numeric" min="1" max="180" required value="${PREF.pax||150}" aria-label="Passengers"><button type="button" class="sb" data-step="f-pax" data-d="1" aria-label="More passengers">+</button></div></div>
+      <div class="stp"><div><b>Business rows</b><span id="o-cseats"></span></div><div class="stc"><button type="button" class="sb" data-step="f-crows" data-d="-1" aria-label="Fewer business rows">−</button><input id="f-crows" type="number" inputmode="numeric" min="0" max="12" value="${PREF.cRows}" aria-label="Business rows"><button type="button" class="sb" data-step="f-crows" data-d="1" aria-label="More business rows">+</button></div></div>
+      <div class="capbar" id="capbar"></div><div class="capt" id="capt"></div>
+     </section>
+     <section class="card sc"><h3>Simulation</h3>
+      <div class="sfl"><label>Boarding speed <span>as in GSX</span></label>${seg('speed',[['real','Real','~22 min'],['fast','Fast','~10 min'],['rapid','Really fast','~4–5 min']],PREF.speed)}</div>
+      <div class="sfl"><label>Events</label>${seg('ev',[['calm','Calm'],['real','Realistic'],['turb','Turbulent']],PREF.ev)}</div>
+      <div class="sfl"><label>Boarding starts in</label>${seg('prep',[[5,'5 min'],[10,'10 min'],[15,'15 min'],[20,'20 min']],PREF.prep)}</div>
+     </section>
+    </div>
+    <details class="more"><summary>More options</summary>
+     <div class="morei">
+      <div class="field"><label for="f-al">Airline name (shown in the header)</label><input id="f-al" value="${esc(PREF.airline)}" placeholder="Your airline"></div>
+      <div class="field"><label for="f-cpax">Business passengers</label><input id="f-cpax" type="number" inputmode="numeric" min="0" max="48" placeholder="auto"></div>
+     </div></details>
+    <div class="err" id="err" role="alert"></div>
+    <button class="btn y gen">Generate passengers</button>
+    <datalist id="aps">${Object.values(AP).map(a=>`<option value="${a.i}">${esc(a.c)} (${a.ia})</option>`).join('')}</datalist>
+   </div>
+   <div class="scol">
+    <section class="card prev" aria-live="polite"><h3>Preview</h3><div id="prev"></div></section>
+    <section class="card"><h3>Recent flights</h3>
+    ${h.length?`<ul class="hist">${h.map(x=>{const inner=`<span><b>${esc(x.fno)}</b> ${esc(getAp(x.o).ia)} → ${esc(getAp(x.d).ia)}<br><span class="mut">${new Date(x.date).toISOString().slice(0,10)}${x.id?'':' · summary only'}</span></span><span style="text-align:right">${x.pax} pax<br><span class="mut">${x.delay?'+'+x.delay+' min':'on time'} · ${pl(x.dec,'decision')}</span></span>`;
+      return `<li>${x.id?`<button type="button" class="hrow" data-act="openh" data-id="${esc(x.id)}">${inner}<span class="chev" aria-hidden="true">›</span></button>`:`<div class="hrow off">${inner}<span class="chev"></span></div>`}</li>`}).join('')}</ul>`:'<p class="mut" style="margin:0;font-size:14px">No flights yet. Your completed turnarounds appear here.</p>'}
+    </section>
+   </div>
+  </form></div>`;
+  const f=$('#sf');
+  f.querySelectorAll('[data-seg]').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));calc()}));
+  f.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>{const i=$('#'+b.dataset.step);i.value=clamp((+i.value||0)+(+b.dataset.d),+i.min,+i.max);calc()}));
+  ['f-from','f-to','f-fno','f-gate'].forEach(id=>$('#'+id).addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toUpperCase();try{el.setSelectionRange(p,p)}catch(x){}}));
+  f.addEventListener('input',calc);
+  f.addEventListener('submit',e=>{e.preventDefault();createFlight()});
+  calc()}
+const segv=n=>{const b=document.querySelector(`[data-seg="${n}"] .on`);return b?b.dataset.v:null};
+function calc(){
+  const from=$('#f-from').value.trim().toUpperCase(),to=$('#f-to').value.trim().toUpperCase(),cr=clamp(+$('#f-crows').value||0,0,12);
+  const capC=cr*4,capY=(30-cr)*6,cap=capC+capY,pax=clamp(+$('#f-pax').value||0,0,cap);
+  const a=from.length>=3?getAp(from):null,b=to.length>=3?getAp(to):null;
+  $('#c-from').textContent=a?(a.unk?'Unknown – generic data':`${a.c} · ${a.ia}`):'ICAO or IATA';
+  $('#c-to').textContent=b?(b.unk?'Unknown – generic data':`${b.c} · ${b.ia}`):'ICAO or IATA';
+  const blk=a&&b?blockMin(a,b):null;$('#o-block').textContent=blk?`${blk} min`:'–';
+  $('#o-cseats').textContent=`${capC} seats · middle seat free`;
+  const cp=$('#f-cpax').value!==''?clamp(+$('#f-cpax').value,0,capC):Math.round(capC*.7),cP=Math.min(cp,pax),yP=Math.min(capY,pax-cP);
+  $('#capbar').innerHTML=`<i style="width:${capC/cap*100}%"><b style="width:${capC?cP/capC*100:0}%"></b></i><i style="width:${capY/cap*100}%"><b style="width:${yP/capY*100}%;background:var(--sec)"></b></i>`;
+  $('#capt').innerHTML=`<span>C ≈ ${cP}/${capC}</span><span>Y ≈ ${yP}/${capY}</span><span><b>${Math.round(pax/cap*100)} %</b> load · ${cap} seats</span>`;
+  // preview
+  let h='';
+  if(a&&b&&from!==to){
+    const std=$('#f-std').value,[hh,mm]=(std||'00:00').split(':').map(Number),d=new Date(),t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),hh,mm),sta=t+blk*MIN;
+    h+=`<div class="pr1"><b>${esc(a.ia)}</b><span>→</span><b>${esc(b.ia)}</b></div><div class="pr2">${esc(a.c)} → ${esc(b.c)}</div>
+     <div class="pr3"><span><small>Distance</small>${a.unk||b.unk?'–':Math.round(dist(a,b)/1.852)+' nm'}</span><span><small>Block</small>${blk} min</span><span><small>STA</small>${hm(sta)}Z${b.unk?'':` <em>${lt(sta,b.tz)} LT</em>`}</span></div>`;
+    // mini cabin
+    let cells='';const ratioY=capY?yP/capY:0;let k=7,ci=0;
+    for(let r=0;r<30;r++)for(let s=0;s<6;s++){const isC=r<cr,blk2=isC&&(s===1||s===4);k=(k*9301+49297)%233280;
+      const fill=isC?(!blk2&&ci++<cP):(k/233280)<ratioY;
+      cells+=`<i class="${blk2?'b':fill?(isC?'c':'y'):''}" style="grid-column:${r+1};grid-row:${s<3?s+1:s+2}"></i>`}
+    h+=`<div class="minic">${cells}</div>`;
+    const tips=[];
+    if(HUB[b.i])tips.push(['conx',`Connections at ${esc(b.c)} – MCT ${HUB[b.i].mct} min`]);
+    if(HUB[a.i])tips.push(['inb',`Transfer pax from inbound flights to ${esc(a.c)}`]);
+    const g=$('#f-gate').value.trim().toUpperCase();
+    tips.push(['walk',g||!HUB[a.i]?`Security → gate ≈ ${walkFor(a.i,g,a.s&&b.s)} min${g?` (gate ${esc(g)})`:''}`:'Gate assigned automatically – walking time depends on the pier']);
+    if(!(a.s&&b.s))tips.push(['pass','Non-Schengen – passport control']);
+    const m=new Date(t).getUTCMonth();if([10,11,0,1,2].includes(m)&&(a.la==null||a.la>40))tips.push(['snow','Winter – de-icing possible']);
+    if(a.unk||b.unk)tips.push(['warn','Unknown airport – generic names and times']);
+    h+=`<ul class="tips">${tips.map(([i,tx])=>`<li>${icon(i)}<span>${tx}</span></li>`).join('')}</ul>`}
+  else h=`<div class="pempty">${icon('clock')}<p>Enter departure and destination – the preview shows block time, STA, cabin load and what to expect on this route.</p></div>`;
+  $('#prev').innerHTML=h}
+function createFlight(){
+  const v=id=>$(id).value.trim();
+  const fno=v('#f-fno').toUpperCase().replace(/\s+/g,''),from=v('#f-from').toUpperCase(),to=v('#f-to').toUpperCase(),std=v('#f-std'),pax=+v('#f-pax');
+  const cRows=clamp(+v('#f-crows')||0,0,12),cap=cRows*4+(30-cRows)*6;
+  const err=(m,id)=>{$('#err').textContent=m;if(id){const el=$(id);el.focus();el.classList.add('bad');setTimeout(()=>el.classList.remove('bad'),1600)}};
+  if(from.length<3||to.length<3)return err('Enter both airports (ICAO, e.g. EDDF).',from.length<3?'#f-from':'#f-to');
+  if(getAp(from).i===getAp(to).i)return err('Departure and destination are the same.','#f-to');
+  if(!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(fno))return err('Flight number like LH1114, please.','#f-fno');
+  if(!std)return err('Enter the STD in UTC.','#f-std');
+  if(!(pax>=1))return err('Enter the number of passengers.','#f-pax');
+  if(pax>cap)return err(`Only ${cap} seats with ${cRows} Business rows.`,'#f-pax');
+  const[hh,mm]=std.split(':').map(Number);const d=new Date();let t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),hh,mm);
+  if(t<Date.now()-6*60*MIN)t+=24*60*MIN;
+  const f={airline:v('#f-al'),fno,from:getAp(from).i,to:getAp(to).i,std:t,gate:v('#f-gate').toUpperCase(),pax,cRows,cPax:v('#f-cpax'),speed:segv('speed'),ev:segv('ev'),prep:+segv('prep')};
+  PREF={...PREF,airline:f.airline,fno:fno.replace(/\d.*$/,''),from:f.from,pax,speed:f.speed,ev:f.ev,prep:f.prep,cRows};savePrefs();
+  generate(f);UI={tab:'pax',filter:'todo',q:'',sel:null,shell:false,lastRev:-1};render();tick()}
+/* ---------- main shell ---------- */
+function renderShell(){
+  root.innerHTML=`<div class="app">
+   <header class="hdr" id="hdr"></header>
+   <main class="main">
+    <section class="lcol">
+     <div id="top"></div>
+     <div class="cabin" aria-label="Aircraft"><div class="vhead"><div class="vtog" id="vtog"></div><span class="mut" id="vinfo"></span></div><div class="fus"><div id="seats"></div></div>
+      <div class="legend" id="legend"></div></div>
+     <div class="card2 grps" id="grps"></div>
+    </section>
+    <section class="rcol">
+     <div id="decs"></div>
+     <div class="panel side"><div class="ptop"><div class="tabs" id="tabs"></div></div>
+      <div class="ptools" id="ptools"><input class="search" id="q" type="search" placeholder="Name, seat, PNR" aria-label="Search passengers"><div class="chips" id="chips"></div></div>
+      <div class="pbody" id="pbody"></div></div>
+    </section>
+   </main></div>`;
+  $('#q').value=UI.q;$('#q').addEventListener('input',e=>{UI.q=e.target.value;renderSide()});
+  UI.shell=true;UI.topPhase=null}
+function phaseInfo(){const now=NOW();
+  if(S.archived)return{cls:'ok',txt:'Completed flight',sub:'read-only'};
+  if(S.phase==='prep'){const left=S.T0+S.P-now;return left>0?{cls:'',txt:'Pre-boarding',sub:`Boarding planned in ${mmss(left)}`}:{cls:'go live',txt:'Ready for boarding',sub:'Start when GSX starts boarding'}}
+  if(S.phase==='boarding'&&S.paused)return{cls:'',txt:'Boarding on hold',sub:'Resume in the header or via Gate'};
+  if(S.phase==='boarding'){const open=S.events.filter(e=>e.open).length;return{cls:'go live',txt:'Boarding',sub:open?`${pl(open,'open decision')}`:`${mmss(now-S.B0)} since start`}}
+  return{cls:'ok',txt:'Boarding completed',sub:`at ${zt(S.done)}`}}
+function renderHeader(){
+  const o=getAp(S.o),d=getAp(S.d),ph=phaseInfo();
+  const btn=S.archived?`<button class="btn y" data-act="close">Summary</button>`:S.phase==='prep'?`<button class="btn y" data-act="start">Start boarding</button>`:S.phase==='boarding'?(S.paused?`<button class="btn y" data-act="resume">Resume boarding</button>`:`<button class="btn gh" data-act="finish">Close boarding</button>`):(S.cl&&!S.cl.ready)?(S.cl.lmc&&S.cl.cabin&&!S.cl.doors?`<button class="btn y" data-act="doors">Close doors</button>`:''):`<button class="btn y" data-act="close">Close flight</button>`;
+  $('#hdr').innerHTML=`<div><div class="aln">${esc(S.f.airline||'Boarding Monitor')}</div><div class="fno">${esc(S.f.fno)}</div></div>
+   <div class="route"><span>${esc(o.ia)}<small>${esc(o.c)}</small></span><span class="arr">→</span><span>${esc(d.ia)}<small>${esc(d.c)}</small></span></div>
+   <div class="times"><span>STD<b>${hm(S.f.std)}Z</b></span><span>STA<b>${hm(S.sta)}Z</b></span>${S.ops&&S.ops.ctot?`<span>CTOT<b style="color:var(--yel)">${hm(S.ops.ctot)}Z</b></span>`:''}${S.gate?`<span>Gate<b>${esc(S.gate)}</b></span>`:''}${S.archived?`<span>Date<b>${new Date(S.f.std).toISOString().slice(0,10)}</b></span>`:`<span>Gate clock<b id="gclk">${zt(NOW())}</b></span>`}</div>
+   <span class="sp"></span>
+   <div class="phase"><span class="pill ${ph.cls}" id="pill" data-t="${ph.txt}"><i class="dot"></i>${ph.txt}</span><span class="clock" id="phsub">${ph.sub}</span></div>
+   <button class="btn gh ib" data-act="sound" aria-label="Sound on or off" title="Sound">${PREF.sound?SVG_SND:SVG_MUTE}</button><button class="btn gh ib" data-act="menu" aria-label="Menu" title="Menu">${SVG_MENU}</button>${btn}`}
+const SVG_SND='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const SVG_MUTE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+const SVG_MENU='<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+function counts(){
+  const on=S.pax.filter(p=>!p.off);
+  return{on:on.length,ci:on.filter(p=>p.ci!=null).length,sec:on.filter(p=>p.sec!=null).length,gate:on.filter(p=>p.gt!=null||p.brd!=null).length,brd:on.filter(p=>p.brd!=null).length,
+    C:on.filter(p=>p.cls==='C').length,Y:on.filter(p=>p.cls==='Y').length,inf:on.filter(p=>p.inf).length,
+    cBrd:on.filter(p=>p.cls==='C'&&p.brd!=null).length,yBrd:on.filter(p=>p.cls==='Y'&&p.brd!=null).length,
+    bagsBooked:on.reduce((a,p)=>a+p.bags,0),bagsDropped:on.reduce((a,p)=>a+(p.bag!=null?p.bags:0),0),
+    bags:S.pax.reduce((a,p)=>a+(p.bag!=null?p.bags:0),0)-S.offBags+S.gateBags+(S.extraBags||0),
+    wch:on.filter(p=>p.ssr.some(s=>/WCH/.test(s))).length,um:on.filter(p=>p.ssr.includes('UMNR')).length,pet:on.filter(p=>p.ssr.includes('PETC')).length,
+    tin:on.filter(p=>p.tin).length,tout:on.filter(p=>p.tout).length,off:S.pax.filter(p=>p.off).length}}
+function etaDone(){const now=NOW();let t=now,pend=false;
+  for(const p of S.pax){if(p.off||p.brd!=null)continue;if(p.hold||p.stuck||p.lock){pend=true;continue}
+    const g=p.gt!=null?p.gt:(p.sec!=null?(p.ws??p.sec):Math.max(p.psec,now))+p.walk;t=Math.max(t,Math.max(p.slot||now,g))}
+  if(S.events.some(e=>e.open)||S.tasks.some(x=>!x.done)||S.paused)pend=true;
+  return{t,pend}}
+function curGroup(){if(!S.gcalls)return null;const now=NOW();let g=null;for(const[gg,t]of S.gcalls)if(t<=now)g=gg;return g}
+/* top area: countdown before boarding, gauge during/after */
+const ARC=2*Math.PI*84*.75;
+function gaugeSvg(){return `<svg viewBox="0 0 200 192" role="img" aria-label="Boarding progress"><g transform="rotate(135 100 100)" fill="none" stroke-width="15" stroke-linecap="round">
+  <circle cx="100" cy="100" r="84" stroke="var(--chip)" stroke-dasharray="${ARC} 999"/><circle id="g-ci" cx="100" cy="100" r="84" stroke="var(--ci)" stroke-dasharray="0 999"/><circle id="g-wlk" cx="100" cy="100" r="84" stroke="var(--wlk)" stroke-dasharray="0 999"/><circle id="g-sec" cx="100" cy="100" r="84" stroke="var(--sec)" stroke-dasharray="0 999"/><circle id="g-brd" cx="100" cy="100" r="84" stroke="var(--brd)" stroke-dasharray="0 999"/></g>
+  <text id="g-num" x="100" y="104" text-anchor="middle" class="gnum">0</text><text id="g-sub" x="100" y="128" text-anchor="middle" class="gsub"></text><text id="g-foot" x="100" y="186" text-anchor="middle" class="gfoot"></text></svg>`}
+function renderTop(){
+  const key=S.phase==='prep'?'prep':'board';
+  if(UI.topPhase!==key){UI.topPhase=key;
+    $('#top').innerHTML=key==='prep'?`<div class="top"><div class="card2 cdw"><div class="lbl">Boarding in</div><div class="cd" id="cd">--:--</div><div class="mut" id="cdsub"></div><div class="walk">Security → gate <b>≈ ${S.walkMin} min</b></div></div>
+      <div class="card2 two"><div><div class="lbl">Passenger flow</div><div class="flow" id="flow"></div></div><div><div class="lbl">Ready for boarding?</div><ul class="ready" id="ready"></ul></div></div></div>`
+     :`<div class="top"><div class="card2 gauge">${gaugeSvg()}</div><div class="tiles" id="tiles"></div></div>`}
+  const c=counts(),pc=(a,b)=>b?Math.round(a/b*100):0;
+  if(key==='prep'){
+    const row=(l,a,b,col,txt)=>`<span>${l}</span><div class="fbar"><i style="width:${pc(a,b)}%;background:${col}"></i></div><b>${txt||a}</b>`;
+    $('#flow').innerHTML=row('Booked',c.on,c.on,'var(--chip2)')+row('Checked in',c.ci,c.on,'var(--ci)')+row('Bags dropped',c.bagsDropped,c.bagsBooked,'var(--sec2)',`${c.bagsDropped}/${c.bagsBooked}`)+row('Security passed',c.sec,c.on,'var(--wlk)')+row('At gate',c.gate,c.on,'var(--sec)');
+    const on=S.pax.filter(p=>!p.off),it=[];
+    const add=(l,list)=>{if(!list.length)return;const n=list.filter(p=>p.gt!=null).length;it.push({l,ok:n===list.length,v:`${n}/${list.length}`})};
+    add('Business pax at gate',on.filter(p=>p.cls==='C'));
+    add('PRM (wheelchair) ready',on.filter(p=>p.ssr.some(s=>/WCH/.test(s))));
+    add('UMNR at the gate',on.filter(p=>p.ssr.includes('UMNR')));
+    add('Families with infants',on.filter(p=>p.inf));
+    if(S.inb.length)add('Transfer pax from inbounds',on.filter(p=>p.tin));
+    it.push({l:'Check-in',ok:c.ci===c.on,v:`${c.ci}/${c.on}`});
+    const od=S.events.filter(e=>e.open).length;if(od)it.push({l:'Open decisions',ok:false,bad:true,v:od});
+    $('#ready').innerHTML=it.map(x=>`<li class="${x.ok?'ok':x.bad?'bad':''}"><i></i><span>${x.l}</span><b>${x.v}</b></li>`).join('');
+    updCountdown()}
+  else{
+    const L=v=>`${(ARC*clamp(v,0,1)).toFixed(1)} 999`;
+    $('#g-ci').setAttribute('stroke-dasharray',L(c.on?c.ci/c.on:0));$('#g-wlk').setAttribute('stroke-dasharray',L(c.on?c.sec/c.on:0));$('#g-sec').setAttribute('stroke-dasharray',L(c.on?c.gate/c.on:0));$('#g-brd').setAttribute('stroke-dasharray',L(c.on?c.brd/c.on:0));
+    $('#g-num').textContent=c.brd;$('#g-sub').textContent=`of ${c.on} boarded · ${pc(c.brd,c.on)} %`;
+    const cx=conxGroups(),crit=cx.filter(g=>g.st==='crit').length;
+    const tile=(h,v,s,cls)=>`<div class="kpi ${cls||''}"><h4>${h}</h4><div class="v">${v}</div><div class="s">${s}</div></div>`;
+    let t;
+    if(S.phase==='boarding'){const g=curGroup(),gp=g!=null?S.pax.filter(p=>!p.off&&p.grp===g):[];
+      t=tile('Group called',g==null?'–':g===0?'Pre-boarding':`${g} <small>${GROUP_S[g]}</small>`,g==null?'':`${gp.filter(p=>p.brd!=null).length}/${gp.length} of this group on board`)
+       +tile('Boarding complete ≈','<span id="eta">–</span>','<span id="etas"></span>')
+       +tile('Business',`${c.cBrd} <small>/ ${c.C}</small>`,`Economy ${c.yBrd}/${c.Y}`)
+       +tile('Hold bags',`${Math.max(0,c.bags)} <small>pcs</small>`,`${c.bagsBooked} booked${S.gateBags?` · +${S.gateBags} gate`:''}${S.offBags?` · −${S.offBags} off`:''}`)
+       +tile('Delay (decisions)',`${S.delay?'+'+S.delay:'0'} <small>min</small>`,S.onw.length?`${c.tout} connecting${crit?` · <b class="rd">${crit} at risk</b>`:''}`:'no onward connections',S.delay?'warn':'')
+       +tile('Specials',`${c.wch+c.um+c.inf+c.pet||'–'}`,[c.wch&&`${c.wch} WCHR`,c.um&&`${c.um} UMNR`,c.inf&&`${c.inf} INF`,c.pet&&`${c.pet} PETC`].filter(Boolean).join(' · ')||'none');
+      $('#g-foot').textContent='';}
+    else if(S.cl){t=closeCard();$('#g-foot').textContent=S.cl.ready?'Ready for pushback':S.cl.doors?'Doors closed':'Boarding completed'}
+    else{t=tile('Pax on board',c.on,`C ${c.C} · Y ${c.Y}${c.inf?` · +${c.inf} INF`:''}`)
+       +tile('Completed',zt(S.done),`${pl(S.dec.length,'decision')}`)
+       +tile('Hold bags',`${Math.max(0,c.bags)} <small>pcs</small>`,`${S.offBags?`${S.offBags} offloaded`:'none offloaded'}`)
+       +tile('Not travelling',c.off||'0',c.off?'see Names → Off':'everyone made it')
+       +tile('Delay (decisions)',`${S.delay?'+'+S.delay:'0'} <small>min</small>`,S.onw.length?(crit?`<b class="rd">${crit} conx at risk</b>`:'all connections OK'):'',S.delay?'warn':'')
+       +(S.archived?tile('Flown',new Date(S.f.std).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}),`${new Date(S.f.std).getUTCFullYear()} · STD ${hm(S.f.std)}Z`):tile('Next','Close flight','tap the yellow button'));
+      $('#g-foot').textContent='Boarding completed';}
+    $('#tiles').innerHTML=t;updEta()}}
+const sg=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+const LMC_LIM=500;
+function lmc(){
+  const init=S.pax.filter(p=>!p.added),off=init.filter(p=>p.off),add=S.pax.filter(p=>p.added&&!p.off),on=S.pax.filter(p=>!p.off);
+  const C0=init.filter(p=>p.cls0?p.cls0==='C':p.cls==='C').length;
+  const dp=on.length-(S.f.pax|0),dc=on.filter(p=>p.cls==='C').length-C0,dy=dp-dc;
+  const db=-off.reduce((a,p)=>a+p.bags,0);
+  const kg=add.length*84-off.reduce((a,p)=>a+(p.child?35:84),0)+db*BAGKG;
+  return{dp,dc,dy,db,kg,ok:Math.abs(kg)<=LMC_LIM}}
+function vsStd(t){const d=Math.round((simT(t)-S.f.std)/MIN);return d<0?`${-d} min before STD`:d>0?`${d} min after STD`:'at STD'}
+function closeCard(){
+  const cl=S.cl,l=lmc(),c=counts(),ro=S.archived;
+  const li=(cls,t,sub,btn,subcls)=>`<li class="${cls}"><i></i><div><b>${t}</b><span class="${subcls||''}">${sub}</span></div>${btn||'<span></span>'}</li>`;
+  const lmcTxt=(l.dp||l.db)?`${sg(l.dp)} pax (C ${sg(l.dc)} / Y ${sg(l.dy)})${l.db?` · ${sg(l.db)} bags`:''} · ${sg(l.kg)} kg · ${l.ok?'within LMC limit':'exceeds LMC limit – request a new loadsheet'}`:'No changes to your EFB figures';
+  const canDoors=cl.lmc&&cl.cabin&&!cl.doors;
+  return `<div class="closec"><div class="top2"><div class="lbl" style="margin:0">Closing the flight</div><span class="mut" style="font-size:12.5px">${c.on} pax · ${Math.max(0,c.bags)} bags${S.delay?` · +${S.delay} min`:''}</span></div><ol class="cls">
+   ${li('done','Boarding completed',`${zt(S.done)} · ${pl(c.on,'pax')} on board`)}
+   ${li(cl.lmc?'done':(l.ok?'cur':'bad'),'Final figures (LMC)',lmcTxt,!cl.lmc&&!ro?'<button class="btn n" data-act="lmc">Acknowledge</button>':'',l.ok?'':'rd')}
+   ${li(cl.cabin?'done':'cur','Cabin ready',cl.cabin?`Purser · headcount ${c.on}${c.inf?` + ${c.inf} INF`:''} · ${zt(cl.cabin)}`:cl.hc===2?'Cabin crew is recounting…':'Waiting for the purser…')}
+   ${li(cl.doors?'done':canDoors?'cur':'','Doors closed',cl.doors?`${zt(cl.doors)} · ${vsStd(cl.doors)}${S.ops&&S.ops.slot?` · slot ${S.ops.slot}`:''}`:(canDoors?'Ready when you are':'After final figures and cabin ready')+(S.ops&&S.ops.ctot?` · slot: by ${hm(S.ops.tobt)}Z`:''),canDoors&&!ro?'<button class="btn y" data-act="doors">Close doors</button>':'')}
+   ${li(cl.ready?'done':cl.doors?'cur':'','Ready for pushback',cl.ready?`${zt(cl.ready)} · ${S.ops&&S.ops.deice==='stand'?'de-iced, ':''}jet bridge removed${S.ops&&S.ops.deice==='pad'?' · de-icing on the pad':''}`:cl.doors?(S.ops&&S.ops.deice==='stand'?'De-icing on stand…':'Removing the jet bridge…'):'–')}
+  </ol></div>`}
+function updCountdown(){const el=$('#cd');if(!el)return;const left=S.T0+S.P-NOW();el.textContent=left>0?mmss(left):'Ready';el.classList.toggle('rdy',left<=0);
+  $('#cdsub').textContent=left>0?`${S.gate?'Gate '+S.gate+' · ':''}STD ${hm(S.f.std)}Z`:'Start when GSX starts boarding'}
+function updEta(){const el=$('#eta');if(!el||S.phase!=='boarding')return;const e=etaDone();el.textContent=zt(e.t);$('#etas').textContent=e.pend?'+ pending decisions':`in ${mmss(e.t-NOW())}`;$('#g-foot').textContent=`complete ≈ ${zt(e.t)}`}
+function seatClass(p){if(!p)return'';if(p.off)return'off';if(p.brd!=null)return'brd';if(p.hold&&p.gt!=null)return'hold';if(p.gt!=null)return'sec';if(p.sec!=null)return'wlk';if(p.ci!=null)return'ci';return'bk'}
+function renderCabin(){
+  const v=UI.view||'cabin';
+  $('.fus').classList.toggle('plain',v==='wb');
+  $('#vtog').innerHTML=[['cabin','Cabin'],['hold','Hold'],['wb','Weights']].map(([k,l])=>`<button class="${v===k?'on':''}" data-act="view" data-k="${k}">${l}</button>`).join('');
+  if(v==='hold')return renderHold();
+  if(v==='wb')return renderWB();
+  $('#seats').className='seats';
+  const cc=counts();$('#vinfo').innerHTML=`<b>${cc.brd}</b> of ${cc.on} on board · C ${cc.C} / Y ${cc.Y}`;
+  $('#legend').innerHTML=LEG_CABIN;
+  const map={};S.pax.forEach(p=>{if(!map[p.seat]||map[p.seat].off)map[p.seat]=p});
+  const letters=['F','E','D',null,'C','B','A'];let h='';
+  for(const L of letters){
+    ROWS.forEach((r,i)=>{
+      const cl=i===S.cRows&&S.cRows?' cl':'';
+      if(!L){h+=`<div class="aisle${EXIT.includes(r)?' ex':''}${cl}">${r}</div>`;return}
+      const s=r+L,blk=i<S.cRows&&(L==='B'||L==='E'),p=map[s];
+      if(blk){h+=`<div class="seat blk${cl}" aria-hidden="true"></div>`;return}
+      const mark=p&&!p.off?(p.ssr.some(x=>/WCH/.test(x))?'W':p.ssr.includes('UMNR')?'U':p.inf?'I':p.ssr.includes('PETC')?'P':''):'';
+      h+=`<button class="seat ${seatClass(p)}${cl}${p&&UI.sel===p.id?' sel':''}" ${p?`data-act="pax" data-id="${p.id}"`:'disabled'} aria-label="Seat ${s}${p?' '+esc(nm(p)):' free'}">${mark}${p&&!p.off&&(p.tier==='HON'||p.tier==='SEN')?'<i class="t"></i>':''}</button>`})}
+  $('#seats').innerHTML=h}
+const LEG_CABIN='<span><i class="seat bk"></i>Booked</span><span><i class="seat ci"></i>Checked in</span><span><i class="seat wlk"></i>Security passed</span><span><i class="seat sec"></i>At gate</span><span><i class="seat brd"></i>Boarded</span><span><i class="seat hold"></i>On hold</span><span><i class="seat off"></i>Off / no-show</span><span class="lg2">W wheelchair · U UMNR · I infant · P pet · <i class="tdot"></i> HON/SEN</span>';
+function renderHold(){
+  const c=holdCounts(),tot=c[1]+c[3]+c[4]+c[5],act=S.tasks.filter(t=>!t.done&&t.type==='bagSearch').flatMap(t=>t.d.cpts||[]);
+  const on=S.pax.filter(p=>p.bag!=null&&p.bags&&!p.bagOff);
+  const cnt=(k,f)=>on.filter(p=>p.cpt===k&&f(p)).reduce((a,p)=>a+p.bags,0);
+  const fwd=c[1],aft=c[3]+c[4]+c[5];
+  $('#vinfo').innerHTML=(S.ops&&S.ops.storm?'<b class="rd">Loading suspended (lightning)</b> · ':'')+`Hold <b>${tot} pcs</b> ≈ <b>${(tot*BAGKG).toLocaleString('en-US')} kg</b>${tot?` · fwd ${Math.round(fwd/tot*100)} % / aft ${Math.round(aft/tot*100)} %`:''}`;
+  const sub=k=>{const parts=[];if(k===1){const n=cnt(1,isPrio);if(n)parts.push(`${n} priority`)}
+    if(k===4){const n=cnt(4,p=>p.tin);if(n)parts.push(`${n} transfer`)}
+    if(k===5){const n=cnt(5,()=>true);if(n)parts.push(`${n} late`);if(S.gateBags)parts.push(`${S.gateBags} gate`);const st=strollers().length;if(st)parts.push(`${pl(st,'stroller')}`)}
+    const off=S.pax.filter(p=>p.bagOff&&p.cpt===k).reduce((a,p)=>a+p.bags,0);if(off)parts.push(`${off} off`);
+    return parts.join(' · ')};
+  let h=`<div class="hz" style="grid-column:1/3">Nose gear</div>`;
+  for(const k of [1,3,4,5]){const d=CPT[k],n=c[k];
+    if(k===3)h+=`<div class="hz" style="grid-column:11/15">Wing box<br>main gear</div>`;
+    h+=`<button class="cpt${act.includes(k)?' srch':''}" style="grid-column:${d.col}" data-act="cpt" data-k="${k}" aria-label="${d.n} ${n} pieces"><span class="ch"><b>${d.n}</b> ${d.s}</span><span class="cn">${n} <small>pcs</small></span><span class="fbar"><i style="width:${Math.min(100,Math.round(n/d.cap*100))}%"></i></span><span class="cs">≈ ${(n*BAGKG).toLocaleString('en-US')} kg${sub(k)?'<br>'+sub(k):''}</span></button>`}
+  $('#seats').className='holdg';$('#seats').innerHTML=h;
+  $('#legend').innerHTML='<span>Priority bags (Business, HON, Senator) go in CPT 1, transfer bags in CPT 4, late and gate-delivered bags in the bulk CPT 5.</span><span class="lg2">Tap a compartment for its bag list · 15 kg per bag</span>'}
+function renderWB(){
+  if(document.activeElement&&document.activeElement.classList.contains('wbin'))return;
+  const w=weights(),bar=(v,m)=>`<div class="fbar"><i style="width:${Math.min(100,Math.round(v/m*100))}%;background:${v>m?'var(--red)':'var(--sec)'}"></i></div>`;
+  const t=(h,v,s,cls)=>`<div class="wbt ${cls||''}"><h5>${h}</h5><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  $('#vinfo').innerHTML=`Standard masses 84/35 kg, bag 15 kg · A320 limits as set in this app`;
+  $('#seats').className='wbg';
+  $('#seats').innerHTML=
+    t('Passengers',`${kg(w.paxKg)} <small>kg</small>`,`${w.adults} adults · ${w.chd} CHD · ${w.inf} INF`)
+   +t('Baggage',`${kg(w.bagKg)} <small>kg</small>`,`${w.bagPcs} pcs · fwd ${w.hc[1]} / aft ${w.hc[3]+w.hc[4]+w.hc[5]}`)
+   +t('Traffic load',`${kg(w.ttl)} <small>kg</small>`,'passengers + baggage')
+   +`<div class="wbt"><h5>Dry operating weight</h5><input class="wbin" id="wb-dow" type="number" inputmode="numeric" value="${w.dow}" aria-label="Dry operating weight in kg"${S.archived?' disabled':''}><div class="s">from your EFB · saved</div></div>`
+   +t('Zero fuel weight',`${kg(w.zfw)} <small>kg</small>`,`max ${kg(ACW.mzfw)}`+bar(w.zfw,ACW.mzfw),w.zfw>ACW.mzfw?'over':'')
+   +`<div class="wbt"><h5>Take-off fuel ${w.tofEst?'(estimate)':''}</h5><input class="wbin" id="wb-tof" type="number" inputmode="numeric" value="${w.tof}" aria-label="Take-off fuel in kg"${S.archived?' disabled':''}><div class="s">trip ≈ ${kg(w.trip)} kg</div></div>`
+   +t('Take-off weight',`${kg(w.tow)} <small>kg</small>`,`max ${kg(ACW.mtow)}`+bar(w.tow,ACW.mtow),w.tow>ACW.mtow?'over':'')
+   +t('Landing weight',`${kg(w.lw)} <small>kg</small>`,`max ${kg(ACW.mlw)}`+bar(w.lw,ACW.mlw),w.lw>ACW.mlw?'over':'');
+  $('#legend').innerHTML=`<span class="efb">For your EFB: <b>${w.adults+w.chd} passengers</b>${w.inf?` (+${w.inf} INF)`:''} · <b>${kg(w.bagKg)} kg baggage</b>${(w.adults+w.chd)!==(S.f.pax|0)?` · <b class="rd">${sg(w.adults+w.chd-(S.f.pax|0))} vs. your EFB figure</b>`:''}</span><span class="lg2">ACARS → loadsheet for the full printout</span>`;
+  const sv=(id,fn)=>{const el=$('#'+id);if(el)el.addEventListener('change',()=>{fn(+el.value||0);renderWB()})};
+  sv('wb-dow',v=>{PREF.dow=clamp(v,30000,50000)||ACW.dow;savePrefs()});
+  sv('wb-tof',v=>{S.tof=clamp(v,500,19000)||0;save()})}
+function cptList(k){
+  ensureCpt();const d=CPT[k];
+  const rows=S.pax.filter(p=>p.cpt===k&&p.bag!=null&&p.bags).sort((a,b)=>a.bag-b.bag).flatMap(p=>p.tags.map(t=>({t,p})));
+  let h=rows.length?`<ul class="bl">${rows.map(({t,p})=>{const fl=[isPrio(p)?'priority':'',p.tin?'transfer':'',p.bagOff?'offloaded':p.off?statusOf(p).t.toLowerCase():p.brd==null?'pax not boarded':''].filter(Boolean).join(' · ');
+    return `<li class="${p.bagOff?'off':''}"><span class="tg">${esc(t)}</span><span class="who">${esc(nm(p))} · ${p.seat}</span><span class="${p.bagOff||p.off||p.brd==null?'rd':'mut'}" style="font-size:12px">${fl}</span></li>`}).join('')}</ul>`:'<p class="mut">No checked bags in this compartment.</p>';
+  if(k===5&&(S.gateBags||strollers().length))h+=`<p class="mut" style="margin-top:10px">Also loaded at the door: ${[S.gateBags?pl(S.gateBags,'gate-delivered cabin bag'):'',strollers().length?pl(strollers().length,'stroller'):''].filter(Boolean).join(', ')}.</p>`;
+  const x=(S.extraBags||0)-(S.extraOff||0);if(x>0&&(S.extraCpt||3)===k)h+=`<p class="rd" style="margin-top:10px">Plus ${pl(x,'unaccompanied bag')} (bag reconciliation).</p>`;
+  showModal(`${d.n} · ${d.s} hold`,h,[{l:'Close',act:'mclose',c:'n'}])}
+function renderGroups(){
+  const on=S.pax.filter(p=>!p.off),cur=S.phase==='boarding'?curGroup():null,brd=S.phase!=='prep';
+  const gs=[0,1,2,3,4,5].map(g=>{const l=on.filter(p=>p.grp===g);return{g,n:l.length,d:l.filter(p=>brd?p.brd!=null:p.gt!=null).length}}).filter(x=>x.n);
+  $('#grps').innerHTML=`<div class="lbl">Boarding groups · ${brd?'on board':'at gate'}</div><div class="gl">${gs.map(x=>`<div class="gi${x.g===cur?' cur':''}${x.d===x.n&&brd?' done':''}"><div class="gt"><b>${x.g===0?'Pre':x.g}</b><span>${x.g===0?'priority':GROUP_S[x.g]}</span></div><div class="fbar"><i style="width:${Math.round(x.d/x.n*100)}%;background:${brd?'var(--brd)':'var(--sec)'}"></i></div><div class="gv">${x.d}/${x.n}</div></div>`).join('')}</div>`}
+/* right column */
+function renderDecs(){
+  const open=S.events.filter(e=>e.open),tasks=S.tasks.filter(t=>!t.done),now=NOW();
+  let h='';
+  open.forEach(ev=>{h+=`<div class="al ${ev.lvl==='req'?'req':'dec'}"><header><span>${esc(ev.title)}</span><time>${zt(ev.ft)}</time></header><p>${esc(ev.txt)}</p><div class="acts">${ev.opts.map(o=>`<button class="btn ${o.c}" data-act="opt" data-ev="${ev.id}" data-o="${o.id}">${esc(o.l)}</button>`).join('')}</div></div>`});
+  tasks.forEach(t=>{const pc=clamp((now-t.start)/(t.end-t.start)*100,0,100);h+=`<div class="al task" data-task="${t.id}"><header><span>${esc(t.label)}</span><time>${mmss(t.end-now)}</time></header><div class="prog"><i style="width:${pc}%"></i></div></div>`});
+  const el=$('#decs');el.innerHTML=h;el.classList.toggle('hide',!h)}
+function todoLabel(){return S.phase==='prep'?'Not at gate':S.phase==='boarding'?'Not boarded':'Not travelling'}
+const FILTERS=[['todo',null],['all','All'],['C','Business'],['ssr','Specials'],['tr','Transfers'],['off','Off']];
+function renderSide(){
+  const cx=conxGroups(),newLog=S.log.length-(UI.logSeen||0);
+  $('#tabs').innerHTML=[['pax','Names'],['conx','Connections'+(cx.some(g=>g.st==='crit')?'<span class="n">!</span>':'')],['msg','Messages'+(()=>{const u=Object.values(S.unread||{}).reduce((a,b)=>a+b,0);return u?`<span class="n">${u}</span>`:''})()],['crew','Crew'],['log','Log'+(UI.tab!=='log'&&newLog>0?`<span class="n b">${newLog}</span>`:'')]].map(([k,l])=>`<button class="tab ${UI.tab===k?'on':''}" data-act="tab" data-k="${k}">${l}</button>`).join('');
+  $('#ptools').classList.toggle('hide',UI.tab!=='pax');
+  if(UI.tab==='pax')$('#chips').innerHTML=FILTERS.map(([k,l])=>`<button class="chip ${UI.filter===k?'on':''}" data-act="filter" data-k="${k}">${l||todoLabel()}</button>`).join('');
+  if(UI.tab==='log')UI.logSeen=S.log.length;
+  $('#pbody').innerHTML=UI.tab==='pax'?nameList():UI.tab==='conx'?conxView(cx):UI.tab==='crew'?crewView():UI.tab==='msg'?msgView():logView();
+  if(UI.tab==='msg'){const b=$('#pbody');b.scrollTop=b.scrollHeight}}
+function statusOf(p){
+  if(p.off)return{t:{noshow:'No-show',offloaded:'Offloaded',denied:'Denied',rebooked:'Rebooked'}[p.off],c:'off'};
+  if(p.brd!=null)return{t:'Boarded',c:'brd'};if(p.hold&&p.gt!=null)return{t:'On hold',c:'hold'};if(p.gt!=null)return{t:'At gate',c:'sec'};if(p.sec!=null)return{t:'Security ✓',c:'wlk'};if(p.ci!=null)return{t:p.bags&&p.bag==null?'Bag drop':'Checked in',c:'ci'};return{t:'Booked',c:'bk'}}
+function tierTag(p){return p.tier?`<span class="tag ${p.tier.toLowerCase()}">${p.tier}</span>`:''}
+function nameList(){
+  const q=UI.q.trim().toUpperCase(),f=UI.filter;
+  let list=S.pax.filter(p=>{
+    if(f==='todo'){if(S.phase==='prep'){if(p.off||p.gt!=null)return false}else if(S.phase==='boarding'){if(p.off||p.brd!=null)return false}else if(!p.off)return false}
+    if(f==='C'&&p.cls!=='C')return false;if(f==='ssr'&&!p.ssr.length)return false;if(f==='tr'&&!p.tin&&!p.tout)return false;if(f==='off'&&!p.off)return false;
+    if(q&&!(nm(p).includes(q)||p.seat===q||p.pnr.includes(q)))return false;return true});
+  if(f==='todo'&&S.phase==='boarding')list.sort((a,b)=>(a.slot||0)-(b.slot||0));else list.sort((a,b)=>a.row-b.row||a.seat.localeCompare(b.seat));
+  const head=`<div class="lhead">${pl(list.length,'passenger')}${f==='todo'?` · ${todoLabel().toLowerCase()}`:''} · security → gate ≈ ${S.walkMin} min</div>`;
+  if(!list.length)return head+`<div class="empty">${f==='todo'?(S.phase==='prep'?'Everyone is at the gate.':S.phase==='boarding'?'Everyone is on board.':'Everyone travelled.'):'No passengers match.'}</div>`;
+  return head+list.map(p=>{
+    const st=statusOf(p),fl=p.tout?S.onw.find(x=>x.k===p.tout):null,fi=p.tin?S.inb.find(x=>x.k===p.tin):null;
+    const meta=[`<span class="tag ${p.cls==='C'?'c':''}">${p.cls}</span>`,tierTag(p),p.bags?`<span class="bg">${pl(p.bags,'bag')}</span>`:'',...p.ssr.map(s=>`<span class="tag ssr">${s}</span>`),p.meal?`<span class="tag">${p.meal}</span>`:'',p.inf?'<span class="tag">+INF</span>':'',p.sec!=null&&p.brd==null?`<span class="bg">SEC ${zt(p.sec)}</span>`:'',fl?`<span class="bg">→ ${esc(fl.ia)} ${esc(fl.flt)}</span>`:fi?`<span class="bg">← ${esc(fi.ia)}</span>`:'',S.phase==='boarding'&&p.brd==null&&!p.off?`<span class="bg">G${p.grp}</span>`:''].filter(Boolean).join('');
+    return `<button class="pr${p.off?' off':''}${UI.sel===p.id?' sel':''}" data-act="pax" data-id="${p.id}"><b class="ps">${p.seat}</b><span class="pn"><span class="nmz">${esc(nm(p))}</span><span class="meta">${meta}</span></span><span class="pst ${st.c}">${st.t}</span></button>`}).join('')}
+function conxView(cx){
+  let h='';const d=getAp(S.d);
+  if(cx.length){h+=`<div class="lhead">Onward at ${esc(d.c)} · MCT ${HUB[S.d].mct} min</div>`+cx.map(g=>`<div class="cx ${g.st}"><div class="cxh"><b>${esc(g.flt)}</b><span>→ ${esc(g.city)} <span class="mut">${esc(g.ia)}</span></span><span class="cxs">${g.prot==='rebook'?'Rebooked':g.st==='crit'?'Below MCT':g.st==='tight'?'Tight':'OK'}${g.prot==='held'?' · held':''}</span></div>
+     <div class="cxd"><span>Dep <b>${lt(g.dep,AP[S.d].tz)}</b> LT</span><span>Gate <b>${esc(g.gate)}</b></span><span><b>${g.pax.length}</b> pax</span><span>Buffer <b>${g.buf}</b> min</span></div></div>`).join('')
+     +`<p class="note" style="padding:0 12px 10px">Buffer = departure − (STA ${hm(S.sta)}Z + delay).${S.d==='EDDF'||S.d==='EDDM'?'':' Gates at this hub are approximate.'}</p>`}
+  const inb=S.inb.map(fl=>({...fl,pax:S.pax.filter(p=>p.tin===fl.k&&!p.off)})).filter(g=>g.pax.length).sort((a,b)=>a.arr-b.arr);
+  if(inb.length)h+=`<div class="lhead">Inbound to ${esc(getAp(S.o).c)}</div>`+inb.map(g=>{const n=g.pax.filter(p=>p.gt!=null).length;return `<div class="cx ${n===g.pax.length?'ok':''}"><div class="cxh"><b>${esc(g.flt)}</b><span>from ${esc(g.city)} <span class="mut">${esc(g.ia)}</span></span><span class="cxs">${n}/${g.pax.length} at gate</span></div><div class="cxd"><span>Arr <b>${hm(g.arr)}Z</b></span><span><b>${g.pax.length}</b> pax</span></div></div>`}).join('');
+  return h||`<div class="empty">No connecting passengers on this flight.<br>Connections are simulated when ${esc(d.c)} or ${esc(getAp(S.o).c)} is a hub (FRA, MUC, ZRH, VIE, BRU).</div>`}
+function msgView(){
+  const sel=UI.ch||'all';S.unread=S.unread||{};if(sel==='all')S.unread={};else S.unread[sel]=0;
+  const chips=[['all','All'],...Object.entries(CH)].map(([k,l])=>{const u=k==='all'?0:(S.unread[k]||0);return `<button class="chip ${sel===k?'on':''}" data-act="mch" data-k="${k}">${l}${u?` <b class="mu">${u}</b>`:''}</button>`}).join('');
+  const list=(S.msgs||[]).filter(m=>sel==='all'||m.ch===sel);
+  const bub=m=>`<div class="mb ${m.out?'out':'in'}${m.dec?' dec':''}"><div class="mh">${m.out?`To ${CH[m.ch]}`:CH[m.ch]} · ${zt(m.t)}</div><div class="mt">${esc(m.txt)}</div>${m.pr?`<button class="btn n mpr" data-act="pr" data-id="${m.id}">Open ${esc(m.pr.k.toLowerCase())}</button>`:''}</div>`;
+  const pend=(S.pend||[]).filter(x=>sel==='all'||x.ch===sel);
+  let q='';
+  if(S.archived)q='<p class="mut mqh">Read-only – completed flight.</p>';
+  else if(sel==='all')q='<p class="mut mqh">Choose Gate, Purser, Ramp, OCC or ACARS to send a message.</p>';
+  else{const items=QM[sel].filter(d=>!d.on||d.on());q=items.length?items.map(d=>`<button class="qm" data-act="qm" data-ch="${sel}" data-q="${d.id}">${esc(typeof d.l==='function'?d.l():d.l)}</button>`).join(''):'<p class="mut mqh">Nothing to ask right now.</p>'}
+  return `<div class="mchips">${chips}</div><div class="ml">${list.length?list.map(bub).join(''):'<div class="empty">No messages yet.</div>'}${pend.length?`<div class="mb in typing"><div class="mh">${pend.map(x=>CH[x.ch]).join(', ')}</div><div class="mt">typing…</div></div>`:''}</div><div class="mq">${q}</div>`}
+function crewView(){
+  const on=S.pax.filter(p=>!p.off),c=counts(),seats=l=>l.map(p=>p.seat).join(', ');
+  const sec=(t,b)=>`<div class="lhead">${t}</div><div class="crb">${b}</div>`;
+  const row=(a,b,cls)=>`<div class="crr ${cls||''}"><span>${a}</span><b>${b}</b></div>`;
+  let h=sec('Flight deck',row('Captain','You')+row('First officer',esc(S.fo)));
+  h+=sec('Cabin crew',S.crew.map(m=>row(`${m.pos} · ${m.role}`,`${esc(m.n)}${m.out==='sick'?' <span class="tag red">sick</span>':m.out==='replaced'?' <span class="tag">replaced</span>':''}`,m.out?'off':'')).join(''));
+  const chd=on.filter(p=>p.child&&!p.ssr.includes('UMNR')),wch=on.filter(p=>p.ssr.some(s=>/WCH/.test(s))),um=on.filter(p=>p.ssr.includes('UMNR')),inf=on.filter(p=>p.inf),pet=on.filter(p=>p.ssr.includes('PETC'));
+  let pil=row('Passengers',`C ${c.C} · Y ${c.Y} · ${c.on} total`)+row('Children / infants',`${chd.length} CHD · ${inf.length} INF`);
+  if(wch.length)pil+=row('Wheelchair',`${wch.map(p=>p.ssr.find(s=>/WCH/.test(s))+' '+p.seat).join(', ')}`);
+  if(um.length)pil+=row('UMNR',seats(um));if(inf.length)pil+=row('Infants on lap',seats(inf));if(pet.length)pil+=row('Pet in cabin',seats(pet));
+  const ex=on.filter(p=>EXIT.includes(p.row)&&p.cls==='Y');pil+=row(`Exit rows ${EXIT.join('/')}`,`${ex.length} pax – exit briefing`);
+  h+=sec('Passenger information (PIL)',pil);
+  const ml={};on.forEach(p=>{if(p.meal)(ml[p.meal]=ml[p.meal]||[]).push(p)});
+  h+=sec('Special meals',Object.keys(ml).length?Object.entries(ml).sort((a,b)=>b[1].length-a[1].length).map(([k,l])=>row(`${k} · ${MEAL_TXT[k]}`,`${l.length} · ${seats(l)}`)).join(''):row('None','–'));
+  const vip=on.filter(p=>p.tier==='HON'||p.tier==='SEN').sort((a,b)=>a.row-b.row);
+  h+=sec('Frequent flyers (welcome)',vip.length?vip.map(p=>row(`${p.tier} · ${p.seat}`,esc(p.last+'/'+p.first+' '+p.title))).join('')+row('Frequent Travellers',on.filter(p=>p.tier==='FTL').length):row('None','–'));
+  const cx=conxGroups().filter(g=>g.st!=='ok');
+  if(cx.length)h+=sec('Tight connections (deboard first)',cx.map(g=>row(`${esc(g.flt)} ${esc(g.city)} · ${g.buf} min`,seats(g.pax))).join(''));
+  if(S.ops&&(S.ops.ctot||S.ops.deice||S.ops.mincrew))h+=sec('Operations',(S.ops.ctot?row('ATC slot',`CTOT ${hm(S.ops.ctot)}Z`):'')+(S.ops.deice?row('De-icing',S.ops.deice==='stand'?'on stand':'remote pad'):'')+(S.ops.mincrew?row('Cabin crew','minimum crew (4)'):''));
+  return h}
+function logView(){
+  return `<div class="alist">${S.log.slice().reverse().map(l=>`<div class="al ${l.lvl}">${l.title?`<header><span>${esc(l.title)}</span><time>${zt(l.t)}</time></header><p>${esc(l.txt)}</p>`:`<p><span class="mut">${zt(l.t)}</span> ${esc(l.txt)}</p>`}</div>`).join('')||'<div class="empty">Nothing yet.</div>'}</div>`}
+function flightView(){
+  const o=getAp(S.o),d=getAp(S.d);
+  return `<dl class="kv">
+   <dt>Route</dt><dd>${esc(o.c)} (${esc(o.i)}) → ${esc(d.c)} (${esc(d.i)})</dd>
+   <dt>Distance / block</dt><dd>${o.unk||d.unk?'–':Math.round(dist(o,d)/1.852)+' nm'} · ${S.block} min</dd>
+   <dt>STD / STA</dt><dd>${hm(S.f.std)}Z (${lt(S.f.std,o.tz)} LT) / ${hm(S.sta)}Z (${lt(S.sta,d.tz)} LT)</dd>
+   <dt>Departure gate</dt><dd>${esc(S.gate||'–')}</dd>
+   <dt>Security → gate</dt><dd>≈ ${S.walkMin} min walk</dd>
+   <dt>Cabin</dt><dd>${S.cRows} Business rows · ${S.capC} C / ${S.capY} Y seats</dd>
+   <dt>Boarding speed</dt><dd>${SPEED_L[S.f.speed]} (${SPEED[S.f.speed]} min)</dd>
+   <dt>Events</dt><dd>${EV_L[S.f.ev]}</dd>
+   <dt>Jumpseat</dt><dd>${esc(S.js||'–')}</dd></dl>
+   <p class="note">The gate clock is a simulated turnaround clock. In Fast and Really fast mode it runs faster, like the GSX boarding.</p>`}
+const MEAL_TXT={VGML:'vegan',VLML:'vegetarian (lacto-ovo)',GFML:'gluten-free',MOML:'Muslim (halal)',KSML:'kosher',DBML:'diabetic',LFML:'low fat',HNML:'Hindu',CHML:'child meal'};
+function makeCrew(){const L=()=>chance(.7)?'de':S.plang?S.plang():'de';const mk=(g)=>{const m=person(L(),g||(chance(.65)?'f':'m'));return m.first.charAt(0)+m.first.slice(1).toLowerCase()+' '+m.last.charAt(0)+m.last.slice(1).toLowerCase()};
+  S.fo=mk(chance(.7)?'m':'f');S.crew=[{pos:'L1',role:'Purser',n:mk()},{pos:'R1',role:'Flight attendant',n:mk()},{pos:'L2',role:'Flight attendant',n:mk()},{pos:'R2',role:'Flight attendant',n:mk()},{pos:'Mid',role:'Flight attendant',n:mk()}]}
+const SSR_TXT={WCHR:'Wheelchair to the aircraft door – can walk stairs and to the seat',WCHS:'Wheelchair – cannot climb stairs, can walk to the seat',UMNR:'Unaccompanied minor – handed over to the cabin crew',INFT:'Travelling with an infant on lap',PETC:'Pet in cabin (in approved container)'};
+function renderDrawer(){
+  const L=$('#layer');L.querySelectorAll('.drawer,.scrim.d').forEach(x=>x.remove());
+  if(UI.sel==null)return;const p=P(UI.sel);if(!p)return;
+  const st=statusOf(p),fl=p.tout?S.onw.find(x=>x.k===p.tout):null,fi=p.tin?S.inb.find(x=>x.k===p.tin):null,g=fl?conxGroups().find(x=>x.k===fl.k):null;
+  const mates=S.pax.filter(x=>x.pnr===p.pnr&&x.id!==p.id);
+  const step=(on,lbl,t,br)=>`<li class="${on?'on':''}${br?' br':''}"><b></b><span>${lbl}</span><time>${t!=null?zt(t):''}</time></li>`;
+  L.insertAdjacentHTML('beforeend',`<div class="scrim d" data-act="closesel"></div><aside class="drawer" role="dialog" aria-label="Passenger details">
+   <div class="dhead"><div style="flex:1"><h2>${esc(p.last)}/${esc(p.first)} ${p.title}</h2><div class="sub">Seat ${p.seat} · ${p.cls==='C'?'Business':'Economy'} · PNR ${p.pnr}</div></div><button class="btn gh ib" style="color:#fff;border-color:#4A5C9C" data-act="closesel" aria-label="Close">✕</button></div>
+   <div class="dbody">
+    <dl class="kv"><dt>Status</dt><dd style="color:${st.c==='off'||st.c==='hold'?'var(--red)':'inherit'}">${st.t}</dd>
+     <dt>Frequent flyer</dt><dd>${{HON:'HON Circle',SEN:'Senator',FTL:'Frequent Traveller'}[p.tier]||'–'}</dd>
+     <dt>Boarding group</dt><dd>${p.grp===0?'Pre-boarding':p.grp+' · '+GROUP_L[p.grp]}</dd>
+     <dt>Sequence</dt><dd>${p.seq!=null?'SEQ '+pad(p.seq).padStart(3,'0'):'–'}</dd>
+     <dt>Hold bags</dt><dd>${p.bags?`${p.bags} · ${p.tags.map(esc).join(', ')}`:'none'}</dd>
+     ${p.inf?`<dt>Infant</dt><dd>${esc(p.inf)} (INF, on lap)</dd>`:''}
+     ${mates.length?`<dt>Travelling with</dt><dd>${mates.map(m=>`${esc(m.first)} ${esc(m.last)} (${m.seat})`).join(', ')}</dd>`:''}</dl>
+    ${p.meal?`<div class="sect">Special meal</div><p style="margin:4px 0"><span class="tag">${p.meal}</span> ${MEAL_TXT[p.meal]||''}</p>`:''}
+    ${p.ssr.length?`<div class="sect">Special service</div>${p.ssr.map(s=>`<p style="margin:4px 0"><span class="tag ssr">${s}</span> ${SSR_TXT[s]||''}</p>`).join('')}`:''}
+    <div class="sect">Progress</div><ul class="tl">${step(p.ci!=null,'Checked in',p.ci)}${p.bags?step(p.bag!=null,p.tin?'Bags transferred':'Bags dropped',p.bag):''}${step(p.sec!=null,'Security passed',p.sec)}${p.gt==null&&p.sec!=null&&!p.off?`<li><b></b><span>At gate (expected)</span><time>≈ ${zt((p.ws??p.sec)+p.walk)}</time></li>`:step(p.gt!=null,'At gate',p.gt)}${step(p.brd!=null,'Boarded',p.brd,true)}</ul>
+    ${fi?`<div class="sect">Inbound</div><dl class="kv"><dt>Flight</dt><dd>${esc(fi.flt)} from ${esc(fi.city)}</dd><dt>Arrival</dt><dd>${hm(fi.arr)}Z</dd></dl>`:''}
+    ${fl?`<div class="sect">Connection at ${esc(getAp(S.d).c)}</div><dl class="kv"><dt>Flight</dt><dd>${esc(fl.flt)} to ${esc(fl.city)} (${esc(fl.ia)})</dd><dt>Departure</dt><dd>${lt(fl.dep,AP[S.d].tz)} LT · ${hm(fl.dep)}Z</dd><dt>Gate</dt><dd>${esc(fl.gate)}</dd><dt>Buffer</dt><dd style="color:${g&&g.st==='crit'?'var(--red)':'inherit'}">${g?g.buf+' min'+(g.st==='crit'?' – below MCT':g.st==='tight'?' – tight':''):'–'}</dd></dl>`:''}
+   </div></aside>`)}
+
+/* ---------- modal ---------- */
+const modalOpen=()=>!!$('#layer .modal');
+function closeModal(){$('#layer').querySelectorAll('.modal,.scrim.m').forEach(x=>x.remove())}
+function showModal(title,body,btns,cls){closeModal();$('#layer').insertAdjacentHTML('beforeend',`<div class="scrim m"></div><div class="modal ${cls||''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mhead">${esc(title)}</div><div class="mbody">${body}</div><div class="mfoot">${btns.map(b=>`<button class="btn ${b.c||''}" data-act="${b.act}" ${Object.entries(b.d||{}).map(([k,v])=>`data-${k}="${esc(v)}"`).join(' ')}>${esc(b.l)}</button>`).join('')}</div></div>`)}
+function showDecisionModal(ev){showModal(ev.title,`<p style="margin:4px 0 6px">${esc(ev.txt)}</p><p class="mut" style="font-size:13px;margin:0">${zt(ev.ft)} · decide now or later in the alerts panel.</p>`,[{l:'Later',act:'mclose',c:''},...ev.opts.map(o=>({l:o.l,act:'opt',c:o.c,d:{ev:ev.id,o:o.id}}))],ev.lvl==='req'?'':'dec')}
+
+/* ---------- summary ---------- */
+function renderSummary(){
+  const on=S.pax.filter(p=>!p.off),c=counts(),o=getAp(S.o),d=getAp(S.d);
+  const booked=S.pax.filter(p=>!p.added).length,diff=on.length-booked;
+  const offs=S.pax.filter(p=>p.off);const cx=conxGroups();
+  $('#layer').innerHTML='';root.innerHTML=`<div class="setup"><div class="shead"><div style="flex:1"><h1>${esc(S.f.fno)} · ${esc(o.ia)} → ${esc(d.ia)}</h1><p>Boarding completed ${S.done?zt(S.done):''} · ${S.delay?`+${S.delay} min delay from decisions`:'no delay from decisions'}</p></div>${S.archived?`<button class="btn y" data-act="exitarch">Back to start</button>`:`<button class="btn y" data-act="new">New flight</button>`}</div>
+  <div class="sum">
+   <div class="bigrow">
+    <div class="kpi"><h4>Pax on board</h4><div class="v">${on.length}</div><div class="s">${diff?`${diff>0?'+':''}${diff} vs. booked (${booked})`:'as booked'}</div></div>
+    <div class="kpi"><h4>Cabin</h4><div class="v" style="font-size:24px">C ${c.C} · Y ${c.Y}</div><div class="s">${c.inf} INF</div></div>
+    <div class="kpi"><h4>Hold bags</h4><div class="v">${Math.max(0,c.bags)}</div><div class="s">${S.gateBags?`incl. ${S.gateBags} gate bags · `:''}${S.offBags?`${S.offBags} offloaded`:'none offloaded'}</div></div>
+    <div class="kpi ${S.delay?'warn':''}"><h4>Delay</h4><div class="v">${S.delay?'+'+S.delay:'0'} <small>min</small></div><div class="s">${pl(S.dec.length,'decision')}</div></div>
+   </div>
+   <div class="cols">
+    <div class="card"><h3>For your loadsheet</h3><ul class="ls"><li><span>Passengers</span><b>${on.length} (${c.C} C / ${c.Y} Y)</b></li><li><span>Infants</span><b>${c.inf}</b></li><li><span>Hold bags</span><b>${Math.max(0,c.bags)} pcs</b></li>${diff?`<li><span>Change vs. EFB figure</span><b style="color:var(--red)">${diff>0?'+':''}${diff} pax</b></li>`:''}${S.cl?(()=>{const l=lmc();return `<li><span>LMC</span><b>${(l.dp||l.db)?`${sg(l.kg)} kg · ${l.ok?'within limit':'new loadsheet'}`:'none'}</b></li>`+(S.cl.doors?`<li><span>Doors closed</span><b>${zt(S.cl.doors)} · ${vsStd(S.cl.doors)}</b></li>`:'')+(S.cl.ready?`<li><span>Ready for pushback</span><b>${zt(S.cl.ready)}</b></li>`:'')})():''}${S.js?`<li><span>Jumpseat</span><b>${esc(S.js)}</b></li>`:''}</ul>
+     ${offs.length?`<h3 style="margin-top:16px">Not travelling</h3><ul class="ls">${offs.map(p=>`<li><span>${esc(nm(p))}</span><b>${statusOf(p).t}</b></li>`).join('')}</ul>`:''}</div>
+    <div class="card"><h3>Decisions</h3>${S.dec.length?`<ul class="ls">${S.dec.map(x=>`<li><span><b>${esc(x.title)}</b><br><span class="mut">${esc(x.txt)}</span></span><b>${esc(x.choice)}</b></li>`).join('')}</ul>`:'<p class="mut">A smooth turnaround – nothing to decide.</p>'}
+     ${cx.length?`<h3 style="margin-top:16px">Connections at ${esc(d.c)}</h3><ul class="ls">${cx.map(g=>`<li><span>${esc(g.flt)} ${esc(g.city)} · gate ${esc(g.gate)} · ${g.pax.length} pax</span><b style="color:${g.st==='crit'?'var(--red)':'inherit'}">${g.buf} min</b></li>`).join('')}</ul>`:''}</div>
+   </div>
+   <p style="margin-top:18px"><button class="btn" data-act="reopen">${S.archived?'Open cabin and passengers':'Back to the flight'}</button></p>
+  </div></div>`}
+
+/* ---------- actions ---------- */
+const ACT={
+  start(){startBoarding()},
+  finish(){if(S.events.some(e=>e.open))return showModal('Open decisions','<p>Please resolve the open alerts first.</p>',[{l:'OK',act:'mclose',c:'n'}]);
+    const left=S.pax.filter(p=>!p.off&&p.brd==null),bags=left.reduce((a,p)=>a+(p.bag!=null?p.bags:0),0);
+    if(!left.length&&!S.tasks.some(t=>!t.done))return forceFinish();
+    showModal('Close boarding now?',`<p>${pl(left.length,'passenger')} not boarded yet${bags?`, with <b>${pl(bags,'bag')}</b> in the hold – these must be offloaded`:''}.</p>`,[{l:'Cancel',act:'mclose'},{l:'Close boarding',act:'dofinish',c:'r'}])},
+  dofinish(){closeModal();forceFinish()},
+  close(){closeFlight()},
+  async openh(b){const id=b.dataset.id;toast('Loading flight…');const st=await archiveLoad(id);
+    if(!st){toast('This flight could not be loaded.');return}
+    $('#layer').innerHTML='';S={...st,archived:true,phase:'closed'};attachPlang();UI={tab:'pax',filter:'all',q:'',sel:null,shell:false,lastRev:-1};render()},
+  exitarch(){closeModal();S=store.get('bm.state',null);if(S&&S.v!==1)S=null;attachPlang();UI={tab:'pax',filter:'todo',q:'',sel:null,shell:false,lastRev:-1};render()},
+  qm(b){if(S.archived)return;sendQ(b.dataset.ch,b.dataset.q)},
+  mch(b){UI.ch=b.dataset.k;renderSide()},
+  pr(b){const m=(S.msgs||[]).find(x=>x.id===+b.dataset.id);if(m&&m.pr)showModal(m.pr.k,`<pre class="paper">${esc(m.pr.txt)}</pre>`,[{l:'Close',act:'mclose',c:'n'}])},
+  resume(){if(S.paused){reply('gate','hold');S.rev++;save();render()}},
+  view(b){UI.view=b.dataset.k;renderCabin()},
+  cpt(b){cptList(+b.dataset.k)},
+  lmc(){if(!S.cl||S.archived)return;const l=lmc();S.cl.lmc=NOW();msg('acars','Final loadsheet received.',{pr:{k:'Loadsheet',txt:lsText(true)}});logL('done',(l.dp||l.db)?`${sg(l.dp)} pax · ${sg(l.db)} bags · ${sg(l.kg)} kg`:'No changes to the EFB figures.','Final figures acknowledged');S.rev++;save();render()},
+  doors(){const cl=S.cl;if(!cl||S.archived||!cl.lmc||!cl.cabin||cl.doors)return;cl.doors=NOW();cl.readyAt=NOW()+kMs(1.5+(S.ops&&S.ops.deice==='stand'?8:0));logL('ok',`Doors closed – ${vsStd(cl.doors)}.`,'Doors closed');
+    if(S.ops&&S.ops.ctot){const late=Math.round((simT(cl.doors)-S.ops.tobt)/MIN);if(late<=0){S.ops.slot='met';logL('ok',`Slot made – CTOT ${hm(S.ops.ctot)}Z.`,'OPS · ATC slot')}else{S.ops.slot='missed';S.delay+=15;S.ops.ctot+=15*MIN;logL('info',`Doors closed ${late} min too late for the slot – new CTOT +15 min.`,'OPS · ATC slot')}}
+    if(S.ops&&S.ops.deice==='stand')logL('log','De-icing on stand started.');S.rev++;save();cloudQueue(true);render()},
+  reopen(){S.phase=S.done?'complete':'boarding';save();render()},
+  new(){store.del('bm.state');store.set('bm.clearedT',Date.now());S=null;cloudQueue(true);closeModal();render()},
+  opt(b){choose(+b.dataset.ev,b.dataset.o)},
+  mclose(){closeModal()},
+  tab(b){UI.tab=b.dataset.k;$('#pbody').scrollTop=0;renderSide()},
+  filter(b){UI.filter=b.dataset.k;$('#pbody').scrollTop=0;renderSide()},
+  pax(b){UI.sel=+b.dataset.id;renderCabin();renderSide();renderDrawer()},
+  closesel(){UI.sel=null;renderCabin();renderSide();renderDrawer()},
+  sound(){PREF.sound=!PREF.sound;savePrefs();renderHeader();if(PREF.sound)beep('info')},
+  info(){showModal('Flight details',flightView(),[{l:'Close',act:'mclose',c:'n'}])},
+  menu(){if(S.archived)return showModal('Completed flight',`<p class="mut" style="margin:0">${esc(S.f.fno)} · read-only</p>`,[{l:'Close',act:'mclose'},{l:'Flight details',act:'info'},{l:'Back to start',act:'exitarch',c:'n'}]);showModal('Flight menu',`<p class="mut" style="margin:0">${esc(S.f.fno)} · ${pl(S.pax.length,'pax')} · ${SPEED_L[S.f.speed]} · ${EV_L[S.f.ev]}</p>`,[{l:'Cancel',act:'mclose'},{l:'Discard flight',act:'discard',c:'r'},{l:'Flight details',act:'info'},...(S.phase==='complete'?[{l:'Show summary',act:'close',c:'n'}]:[])])},
+  signout(){if(window.__account)showModal('Sign out?','<p>Your flights stay saved in your account.</p>',[{l:'Cancel',act:'mclose'},{l:'Sign out',act:'dosignout',c:'n'}])},
+  dosignout(){closeModal();if(S&&!S.archived)cloudFlush();setTimeout(()=>window.__account.signOut(),600)},
+  discard(){showModal('Discard this flight?','<p>All passengers and decisions of this flight will be deleted.</p>',[{l:'Cancel',act:'mclose'},{l:'Discard',act:'new',c:'r'}])}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=ACT[b.dataset.act];if(a){if(b.dataset.act==='close')closeModal();a(b,e)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(modalOpen())closeModal();else if(UI.sel!=null)ACT.closesel()}});
+
+/* ---------- boot ---------- */
+S=store.get('bm.state',null);
+if(S&&S.v!==1)S=null;
+attachPlang();
+render();
+if(S&&S.events.some(e=>e.open)){const ev=S.events.find(e=>e.open);showDecisionModal(ev)}
+setInterval(tick,1000);
+cloudInit();
+window.__bm={get S(){return S},tick};
+}
+</script>
+</body>
+</html>
