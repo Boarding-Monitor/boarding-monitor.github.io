@@ -1521,7 +1521,7 @@ function createFlight(){
   const err=(m,id)=>{$('#err').textContent=m;if(id){const el=$(id);el.focus();el.classList.add('bad');setTimeout(()=>el.classList.remove('bad'),1600)}};
   if(from.length<3||to.length<3)return err('Enter both airports (ICAO, e.g. EDDF).',from.length<3?'#f-from':'#f-to');
   if(getAp(from).i===getAp(to).i)return err('Departure and destination are the same.','#f-to');
-  if(!/^[A-Z0-9]{2}\d[A-Z0-9]{0,4}$/.test(fno))return err('Flight number like LH1114 or LH4AB, please.','#f-fno');
+  if(!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(fno))return err('Flight number like LH2076, please (not the callsign).','#f-fno');
   if(!std)return err('Enter the STD in UTC.','#f-std');
   if(!(pax>=1))return err('Enter the number of passengers.','#f-pax');
   if(pax>cap)return err(`Only ${cap} seats with ${cRows} Business rows.`,'#f-pax');
@@ -1958,14 +1958,19 @@ function vsUpdated(){if(S){if(!S.archived&&S.phase!=='closed'&&UI.shell){vsMonit
   else{updVsBanner();if($('#prev'))calc()}}
 /* import from VATSIM flight plan */
 const AIRL={DLH:'LH',CLH:'LH',LHX:'LH',EWG:'EW',SWR:'LX',EDW:'WK',AUA:'OS',BEL:'SN',AFR:'AF',KLM:'KL',BAW:'BA',SHT:'BA',EZY:'U2',EJU:'U2',EZS:'DS',RYR:'FR',RUK:'FR',UAE:'EK',QTR:'QR',UAL:'UA',AAL:'AA',DAL:'DL',THY:'TK',IBE:'IB',VLG:'VY',SAS:'SK',FIN:'AY',LOT:'LO',TAP:'TP',ITY:'AZ',CFG:'DE',TUI:'X3',WZZ:'W6',NOZ:'DY',NSZ:'DY',ACA:'AC',SIA:'SQ',ANA:'NH',JAL:'JL',CPA:'CX',ETD:'EY',SVA:'SV',AEE:'A3',CTN:'OU',TRA:'HV',TVF:'TO',EIN:'EI',ICE:'FI',AEA:'UX',BTI:'BT',ELY:'LY',DLA:'LH',GEC:'LH',BCS:'QY'};
-function csToFno(cs){cs=String(cs||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const m=cs.match(/^([A-Z]{3})(\d[A-Z0-9]{0,4})$/);
-  if(m)return (AIRL[m[1]]||m[1].slice(0,2))+m[2];return /^[A-Z0-9]{2}\d[A-Z0-9]{0,4}$/.test(cs)?cs:''}
+/* flight number (e.g. LH2076), not the ATC callsign: numeric callsigns convert directly (DLH2076 → LH2076),
+   alphanumeric ones (DLH4AB) only if the flight number is written in the remarks, otherwise the pilot types it */
+function fnoFromPlan(cs,fp){cs=String(cs||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const m=cs.match(/^([A-Z]{3})(\d.*)$/),ia=m?(AIRL[m[1]]||''):'';
+  if(m&&ia&&/^\d{1,4}$/.test(m[2]))return {fno:ia+m[2].replace(/^0+(?=\d)/,''),ia};
+  if(!m&&/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(cs))return {fno:cs,ia:cs.slice(0,2)};
+  if(ia){const r=new RegExp('\\b'+ia+'\\s?(\\d{1,4})\\b').exec(String((fp&&fp.remarks)||'').toUpperCase());if(r)return {fno:ia+r[1],ia}}
+  return {fno:'',ia}}
 function updVsBanner(){const el=$('#vsb');if(!el)return;el.hidden=!vsOn();if(!vsOn())return;if(document.activeElement&&document.activeElement.id==='vs-cid'&&(!PREF.cid||UI.vsEdit))return;const me=VS.me;let h;
-  if(!PREF.cid||UI.vsEdit)h=`<div class="vt"><b>Import flight data from VATSIM?</b><span>Enter your VATSIM ID – route, flight number and off-block time come from your filed flight plan.</span></div>
+  if(!PREF.cid||UI.vsEdit)h=`<div class="vt"><b>Import flight data from VATSIM?</b><span>Enter your VATSIM ID – route, off-block time and – if your callsign is numeric – the flight number come from your filed flight plan.</span></div>
     <input id="vs-cid" inputmode="numeric" maxlength="8" placeholder="VATSIM ID" value="${esc(PREF.cid||'')}" aria-label="VATSIM ID"><button type="button" class="btn y" data-act="vsfind">Import</button>${PREF.cid?'<button type="button" class="btn gh" data-act="vscancel">Cancel</button>':''}`;
   else if(UI.vsLook||(!VS.ok&&!VS.err))h=`<div class="vt"><b>Looking for your VATSIM flight plan…</b><span>VATSIM ID ${esc(PREF.cid)}</span></div>`;
   else if(me&&me.fp){const fp=me.fp,dt=/^\d{4}$/.test(fp.deptime||'')&&fp.deptime!=='0000'?` · off-block ${fp.deptime.slice(0,2)}:${fp.deptime.slice(2)}Z`:'';
-    h=`<div class="vt"><b>${UI.vsApplied?'VATSIM flight data applied ✓':'Use your VATSIM flight plan?'}</b><span class="fp">${esc(me.cs)} · ${esc(fp.departure||'?')} → ${esc(fp.arrival||'?')}${dt}${fp.aircraft_short?' · '+esc(fp.aircraft_short):''}</span> <span>${me.live?'(connected)':'(prefiled)'}</span></div>
+    h=`<div class="vt"><b>${UI.vsApplied?'VATSIM flight data applied ✓':'Use your VATSIM flight plan?'}</b><span class="fp">Callsign ${esc(me.cs)} · ${esc(fp.departure||'?')} → ${esc(fp.arrival||'?')}${dt}${fp.aircraft_short?' · '+esc(fp.aircraft_short):''}</span> <span>${me.live?'(connected)':'(prefiled)'}</span></div>
       ${UI.vsApplied?'':'<button type="button" class="btn y" data-act="vsuse">Use flight data</button>'}<button type="button" class="btn gh" data-act="vsfind2">Refresh</button><button type="button" class="btn gh" data-act="vsedit">Change ID</button>`}
   else h=`<div class="vt"><b>No VATSIM flight plan found</b><span>${VS.err?'VATSIM data could not be loaded – check your connection.':`Nothing filed for VATSIM ID ${esc(PREF.cid)} yet. File your flight plan (e.g. SimBrief → VATSIM prefile), then refresh.`}</span></div>
       <button type="button" class="btn" data-act="vsfind2">Refresh</button><button type="button" class="btn gh" data-act="vsedit">Change ID</button>`;
@@ -1974,10 +1979,11 @@ function vsFind(){const i=$('#vs-cid'),v=i?i.value.trim():'';if(!/^\d{4,8}$/.tes
   PREF.cid=v;savePrefs();UI.vsEdit=false;UI.vsApplied=false;UI.vsLook=true;updVsBanner();vsFetch(true).then(()=>{UI.vsLook=false;updVsBanner();if(VS.me)vsApply()})}
 function vsApply(){const me=VS.me;if(!me||!me.fp)return;const fp=me.fp,set=(id,v)=>{const el=$(id);if(el&&v)el.value=v};
   set('#f-from',String(fp.departure||'').toUpperCase());set('#f-to',String(fp.arrival||'').toUpperCase());
-  const fno=csToFno(me.cs);if(fno)set('#f-fno',fno);
+  const fn=fnoFromPlan(me.cs,fp),fe=$('#f-fno');if(fe)fe.value=fn.fno||fn.ia||'';
   if(/^\d{4}$/.test(fp.deptime||'')&&fp.deptime!=='0000')set('#f-std',fp.deptime.slice(0,2)+':'+fp.deptime.slice(2));
   UI.vsApplied=true;updVsBanner();calc();
   const ac=String(fp.aircraft_short||'').toUpperCase();
+  if(!fn.fno){toast(`Callsign ${me.cs} is not a flight number – please enter your flight number (e.g. ${fn.ia||'LH'}2076).`);if(fe){fe.focus();try{fe.setSelectionRange(fe.value.length,fe.value.length)}catch(x){}fe.classList.add('bad');setTimeout(()=>fe.classList.remove('bad'),1600)}return}
   toast(ac&&!/^A(318|319|320|321|19N|20N|21N)$/.test(ac)?`Flight data applied – note: your plan says ${ac}, the app uses an A320 cabin.`:'Flight data from VATSIM applied – check passengers and gate.')}
 setInterval(()=>{if(document.hidden||!vsOn())return;
   if(S&&!S.archived&&S.phase!=='closed'){if(Date.now()-VS.t>60000)vsFetch();mtFetch(S.o);mtFetch(S.d)}
@@ -1986,7 +1992,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&vsOn()&&D
 
 /* ---------- what's new + guide ---------- */
 const NEWS=[
- {id:13,d:'5 Dec 2026',t:'Live VATSIM data',i:['ATC status in the header: which positions are online at your departure airport (DEL, GND, TWR, APP, CTR) and the current ATIS letter. Tap it for frequencies, ATIS text and METAR.','No ATIS online? The current real-world METAR is shown instead.','Import your flight from VATSIM: enter your VATSIM ID on the start screen and take over route, flight number and off-block time from your filed flight plan.','Real weather and traffic: thunderstorms, de-icing and ATC slots now follow the actual METAR and VATSIM traffic at your departure airport.','ACARS: request the ATIS of your departure and destination as a printout. New ATIS letters arrive automatically.','You can switch live VATSIM data off under “More options”.']},
+ {id:13,d:'5 Dec 2026',t:'Live VATSIM data',i:['ATC status in the header: which positions are online at your departure airport (DEL, GND, TWR, APP, CTR) and the current ATIS letter. Tap it for frequencies, ATIS text and METAR.','No ATIS online? The current real-world METAR is shown instead.','Import your flight from VATSIM: enter your VATSIM ID on the start screen and take over route, off-block time and flight number from your filed flight plan.','Real weather and traffic: thunderstorms, de-icing and ATC slots now follow the actual METAR and VATSIM traffic at your departure airport.','ACARS: request the ATIS of your departure and destination as a printout. New ATIS letters arrive automatically.','You can switch live VATSIM data off under “More options”.']},
  {id:12,d:'2 Dec 2026',t:'Feedback',i:['Found a bug or have an idea? Send feedback directly from the app: ⓘ → Send feedback, or via the flight menu.']},
  {id:11,d:'2 Dec 2026',t:'Your own account',i:['Sign in with your e-mail address – your flights and settings are saved in your account and available on every device.','Welcome guide for new pilots. Open it again any time via this ⓘ button.','This “What’s new” page: every update with new features is listed here.']},
  {id:9,d:'26 Nov 2026',t:'Messages, ACARS and weights',i:['Messages to Gate, Purser, Ramp, OCC and ACARS – before and during boarding.','ACARS printouts: loadsheet, PIL and load distribution.','Weights view with ZFW, TOW and LW for your EFB.']},
