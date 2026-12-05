@@ -360,6 +360,33 @@ td.num,th.num{text-align:right}
 .rep .rc{margin:0 0 8px;font-size:12px;color:var(--mut);word-break:break-word}
 .rep .ra{display:flex;gap:8px;justify-content:flex-end}
 .rep .ra .btn{min-height:36px;font-size:13px;padding:0 12px}
+.vsb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--yel);border-radius:12px;padding:10px 12px 10px 14px}
+.vsb[hidden]{display:none}
+.vsb .vt{flex:1;min-width:230px}
+.vsb .vt b{display:block;font-size:15px}
+.vsb .vt span{font-size:13px;color:var(--mut)}
+.vsb .vt .fp{color:var(--ink);font-weight:700;font-size:14px}
+.vsb input{height:44px;width:130px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:0 10px;font-size:16px}
+.vsb .btn{min-height:44px}
+.atcw{display:flex;flex-direction:column;gap:4px;background:transparent;border:1px solid #4A5C9C;border-radius:10px;padding:5px 9px;color:#fff;font:inherit;text-align:left;min-height:44px;justify-content:center;cursor:pointer}
+.atcw .atl{font-size:11px;color:#C9D1EE;white-space:nowrap;line-height:1.1}
+.atcw .atl b{color:var(--yel)}
+.atcw .ps{display:flex;gap:3px}
+.atcw .ps i{font-style:normal;font-size:9.5px;font-weight:800;padding:1px 3px;border-radius:4px;background:rgba(255,255,255,.08);color:#7D8BC0;line-height:1.3}
+.atcw .ps i.on{background:#1E9E5A;color:#fff}
+.atcm h4{margin:14px 0 6px;font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.atcm h4:first-child{margin-top:0}
+.atcm h4 small{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.atcl{list-style:none;margin:0 0 6px;padding:0}
+.atcl li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.atcl li b{font-variant-numeric:tabular-nums}
+.atxt{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:12.5px;white-space:pre-wrap;line-height:1.4;margin:0 0 6px;word-break:break-word}
+.atcm .note{font-size:13px;color:var(--mut);margin:4px 0}
+.atcm .note b{color:var(--ink)}
+.wxd{font-size:13px;margin:0 0 6px}
+@media (max-width:1250px){.hdr{gap:12px}.times{gap:12px}.times .sta{display:none}}
+@media (max-width:1160px){.hdr .route small{display:none}.times .gck{display:none}}
+@media (max-width:1100px){.atcw .atl{font-size:10px}.atcw{padding:4px 6px}.atcw .ps i{font-size:0;padding:1px 4px}.atcw .ps i::before{content:attr(data-s);font-size:9.5px}}
 .gdots{display:flex;gap:6px;justify-content:center;margin-top:12px}
 .gdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
 .gdots i.on{background:var(--yel);width:22px;border-radius:4px}
@@ -1095,9 +1122,9 @@ const EV={
     fire(){const m=ri(10,20);addTask('ramp','Ramp closed – lightning',kMs(m),{});S.ops.storm=true;S.delay+=Math.max(0,m-ri(5,9));
       return `Lightning within 5 km – ramp closed for approx. ${m} min. Baggage loading and fuelling are suspended, boarding via the jet bridge continues.`}},
   deice:{lvl:'dec',ph:'pre',f:[.2,.7],title:'OPS · De-icing',ops:1,
-    setup(){const m=new Date(S.f.std).getUTCMonth(),o=getAp(S.o);return [10,11,0,1,2].includes(m)&&(o.la==null||o.la>40)?{}:null},
-    fire(ev){ev.d.oat=-ri(0,6);ev.opts=[{id:'stand',l:'De-ice on stand (+8 min)',c:'n'},{id:'pad',l:'Remote de-icing pad',c:''}];
-      return `Snow showers, OAT ${ev.d.oat} °C – the aircraft needs de-icing before departure. De-icing on stand after doors closed, or on the remote pad after pushback.`},
+    setup(){const w=wxDep();if(w)return icing(w)?{}:null;const m=new Date(S.f.std).getUTCMonth(),o=getAp(S.o);return [10,11,0,1,2].includes(m)&&(o.la==null||o.la>40)?{}:null},
+    fire(ev){const w=wxDep();ev.d.oat=w&&w.temp!=null?w.temp:-ri(0,6);ev.d.wxt=w?wxWords(w):'';ev.opts=[{id:'stand',l:'De-ice on stand (+8 min)',c:'n'},{id:'pad',l:'Remote de-icing pad',c:''}];
+      return `${ev.d.wxt?ev.d.wxt.charAt(0).toUpperCase()+ev.d.wxt.slice(1):'Snow showers'}, OAT ${ev.d.oat} °C – the aircraft needs de-icing before departure. De-icing on stand after doors closed, or on the remote pad after pushback.`},
     opt(ev,o){S.ops.deice=o;if(o==='stand'){S.delay+=8;logL('log','De-icing on stand ordered – after doors closed.')}else{S.delay+=4;logL('log','Remote de-icing pad requested – after pushback.')}}},
   gateChange:{lvl:'info',ph:'pre',f:[.15,.5],title:'OPS · Gate change',ops:1,setup:()=>(S.gate?{}:null),
     fire(){const d=getAp(S.d);let g,t=0;do{g=HUB[S.o]?gateFor(S.o,d):S.gate.charAt(0)+ri(1,40);t++}while(g===S.gate&&t<10);
@@ -1123,7 +1150,13 @@ function planEvents(lvl){
   else{if(r<.5){}else if(r<.85)ny=ri(1,2);else{nr=1;ny=ri(0,2)}}
   const add=(pool,cnt)=>{const p={...pool};for(let i=0;i<cnt;i++){let tries=0;while(tries++<8&&Object.keys(p).length){const t=wpick(p);delete p[t];const d=EV[t].setup();if(d){addEvent(t,d);break}}}};
   add(RED,nr);add(YEL,ny);
-  const no=lvl==='calm'?(chance(.1)?1:0):lvl==='turb'?(chance(.6)?ri(1,2):0):(chance(.33)?1:0);add(OPS,no);
+  const no=lvl==='calm'?(chance(.1)?1:0):lvl==='turb'?(chance(.6)?ri(1,2):0):(chance(.33)?1:0);
+  const ops={...OPS},w=wxDep();
+  if(w){S.wx={raw:w.raw,t:Date.now()};if(!w.ts)delete ops.storm;if(!icing(w))delete ops.deice;
+    if(w.ts){addEvent('storm',{});delete ops.storm}
+    if(icingStrong(w)){addEvent('deice',{});delete ops.deice}}
+  if(vsOn()&&VS.ok&&Math.abs(S.f.std-Date.now())<4*3600e3){const n=vsTraffic(S.o);if(n>=15)ops.ctot*=2.5;else if(n<4)ops.ctot*=.4}
+  add(ops,no);
   S.plan={ny,nr,no}}
 function addEvent(type,d,abs){const e=EV[type];S.events.push({id:++S.uid,type,ph:abs?'abs':e.ph,at:abs||null,f:e.f[0]+R()*(e.f[1]-e.f[0]),fired:false,open:false,d,opts:null,txt:'',title:e.title,lvl:e.lvl})}
 /* ---------- messages (gate, purser, ramp, OCC, ACARS) ---------- */
@@ -1149,10 +1182,11 @@ const QM={
   occ:[{id:'protect',l:'Can you protect the tightest connection?',on:()=>conxGroups().some(g=>g.st!=='ok'&&!g.prot)},
     {id:'slot',l:'Request slot improvement',on:()=>S.ops&&S.ops.ctot&&!S.ops.slot&&!S.ops.impr},
     {id:'delay',l:'Any delay information?'}],
-  acars:[{id:'ls',l:()=>S.cl&&S.cl.lmc?'Request final loadsheet':'Request preliminary loadsheet'},{id:'pil',l:'Request PIL'},{id:'ld',l:'Request load distribution'}]};
+  acars:[{id:'ls',l:()=>S.cl&&S.cl.lmc?'Request final loadsheet':'Request preliminary loadsheet'},{id:'pil',l:'Request PIL'},{id:'ld',l:'Request load distribution'},
+    {id:'atis',l:()=>`Request ATIS ${S.o}`,on:()=>vsOn()},{id:'atisd',l:()=>`Request ATIS / METAR ${S.d}`,on:()=>vsOn()}]};
 const QDELAY={gate:[6,14],purser:[8,18],ramp:[10,22],occ:[18,40],acars:[3,6]};
 function sendQ(ch,q){const d=QM[ch].find(x=>x.id===q);if(!d)return;const l=typeof d.l==='function'?d.l():d.l;
-  msg(ch,l,{out:true});const[a,b]=QDELAY[ch];let ms=ri(a,b)*1000*Math.max(S.k,.5);if(q==='head')ms+=kMs(1.5);if(q==='hold')ms=3000;
+  msg(ch,l,{out:true});if(q==='atis'||q==='atisd'){vsFetch();mtFetch(q==='atis'?S.o:S.d,true)}const[a,b]=QDELAY[ch];let ms=ri(a,b)*1000*Math.max(S.k,.5);if(q==='head')ms+=kMs(1.5);if(q==='hold')ms=3000;
   S.pend=S.pend||[];S.pend.push({at:NOW()+ms,ch,q});S.rev++;save();renderSide()}
 function reply(ch,q){const now=NOW(),on=S.pax.filter(p=>!p.off),c=counts();let t='';
   if(ch==='gate'){
@@ -1191,7 +1225,11 @@ function reply(ch,q){const now=NOW(),on=S.pax.filter(p=>!p.off),c=counts();let t
   else if(ch==='acars'){
     if(q==='ls'){const fin=!!(S.cl&&S.cl.lmc);msg('acars',`${fin?'Final':'Preliminary'} loadsheet received.`,{pr:{k:'Loadsheet',txt:lsText(fin)}});return}
     if(q==='pil'){msg('acars','Passenger information list received.',{pr:{k:'PIL',txt:pilText()}});return}
-    if(q==='ld'){msg('acars','Load distribution received.',{pr:{k:'Load distribution',txt:ldText()}});return}}
+    if(q==='ld'){msg('acars','Load distribution received.',{pr:{k:'Load distribution',txt:ldText()}});return}
+    if(q==='atis'||q==='atisd'){const ic=q==='atis'?S.o:S.d,at=vsAtis(ic,q==='atis'?'dep':'arr'),mt=VS.mt[ic];
+      if(at){msg('acars',`D-ATIS ${ic} information ${at.code||'–'} received.`,{pr:{k:`ATIS ${ic}`,txt:atisTxt(ic,at)}});return}
+      if(mt&&mt.raw){msg('acars',`No ATIS for ${ic} on VATSIM – METAR received.`,{pr:{k:`METAR ${ic}`,txt:wrapT('METAR '+mt.raw)}});return}
+      msg('acars',`No ATIS or METAR available for ${ic} at the moment.`);return}}
   if(t){msg(ch,t);if(UI.tab!=='msg')toast(`${CH[ch]}: ${t.length>90?t.slice(0,88)+'…':t}`);beep('info')}}
 /* ---------- weights (standard masses, A320 values set in this app) ---------- */
 const ACW={dow:42500,mzfw:62500,mtow:78000,mlw:66000,burn:2400};
@@ -1373,7 +1411,7 @@ function liveUpdate(){if(!S||S.phase==='closed'||!UI.shell)return;const now=NOW(
 /* ---------- setup ---------- */
 function nextStd(){const d=new Date(Date.now()+50*MIN);d.setUTCSeconds(0,0);d.setUTCMinutes(Math.ceil(d.getUTCMinutes()/5)*5);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
 function seg(name,opts,val){return `<div class="seg" data-seg="${name}">${opts.map(([v,l,s])=>`<button type="button" class="${String(v)===String(val)?'on':''}" data-v="${v}">${l}${s?`<small>${s}</small>`:''}</button>`).join('')}</div>`}
-const ICO={conx:'<path d="M4 7h11l-3-3M20 17H9l3 3"/>',walk:'<circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2-6 3 3v3M9 12l2-4 4 2 2 3M11 8l-3 1-1 3"/>',snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',pass:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>',inb:'<path d="M3 17h18M6 13l4-1 7-6 2 1-5 6 4 1 1 2-9-1"/>',warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+const ICO={atc:'<path d="M12 10v11M8 21h8M9.5 10h5l-1-6h-3z"/><path d="M6 6.5a7 7 0 0 0 0 7M18 6.5a7 7 0 0 1 0 7"/>',wx:'<path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>',conx:'<path d="M4 7h11l-3-3M20 17H9l3 3"/>',walk:'<circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2-6 3 3v3M9 12l2-4 4 2 2 3M11 8l-3 1-1 3"/>',snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',pass:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>',inb:'<path d="M3 17h18M6 13l4-1 7-6 2 1-5 6 4 1 1 2-9-1"/>',warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
 const icon=k=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
 function renderSetup(){
   const h=store.get('bm.hist',[]);
@@ -1381,6 +1419,7 @@ function renderSetup(){
   <div class="shead"><div style="flex:1"><h1>Boarding Monitor</h1><p>${PREF.airline?esc(PREF.airline)+' · ':''}Gate and boarding control for your sim turnaround</p></div>${infoBtn()}${window.__account?`<div class="acct"><span>${esc(window.__account.email||'')}</span><button class="btn gh" data-act="signout">Sign out</button></div>`:''}</div>
   <form class="sgrid2" id="sf" autocomplete="off" novalidate>
    <div class="scol">
+    <section class="vsb" id="vsb" aria-live="polite" ${vsOn()?'':'hidden'}></section>
     <section class="bp" aria-label="Flight">
      <div class="bpap"><label for="f-from">From</label><input class="bpi" id="f-from" required list="aps" maxlength="4" placeholder="EDDF" value="${esc(PREF.from||'')}" autocapitalize="characters" spellcheck="false"><span class="bpc" id="c-from">ICAO or IATA</span></div>
      <div class="bparr" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" transform="rotate(90 12 12)"/></svg></div>
@@ -1409,6 +1448,7 @@ function renderSetup(){
      <div class="morei">
       <div class="field"><label for="f-al">Airline name (shown in the header)</label><input id="f-al" value="${esc(PREF.airline)}" placeholder="Your airline"></div>
       <div class="field"><label for="f-cpax">Business passengers</label><input id="f-cpax" type="number" inputmode="numeric" min="0" max="48" placeholder="auto"></div>
+      <div class="field"><label>Live VATSIM data (ATC, ATIS, weather, flight plan)</label>${seg('vs',[['on','On'],['off','Off']],vsOn()?'on':'off')}</div>
      </div></details>
     <div class="err" id="err" role="alert"></div>
     <button class="btn y gen">Generate passengers</button>
@@ -1423,13 +1463,14 @@ function renderSetup(){
     </section>
    </div>
   </form></div>`;
-  updRepSlot();
+  updRepSlot();updVsBanner();
   const f=$('#sf');
   f.querySelectorAll('[data-seg]').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));calc()}));
   f.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>{const i=$('#'+b.dataset.step);i.value=clamp((+i.value||0)+(+b.dataset.d),+i.min,+i.max);calc()}));
   ['f-from','f-to','f-fno','f-gate'].forEach(id=>$('#'+id).addEventListener('input',e=>{const el=e.target,p=el.selectionStart;el.value=el.value.toUpperCase();try{el.setSelectionRange(p,p)}catch(x){}}));
   f.addEventListener('input',calc);
   f.addEventListener('submit',e=>{e.preventDefault();createFlight()});
+  f.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='vs-cid'){e.preventDefault();vsFind()}});
   calc()}
 const segv=n=>{const b=document.querySelector(`[data-seg="${n}"] .on`);return b?b.dataset.v:null};
 function calc(){
@@ -1440,6 +1481,8 @@ function calc(){
   $('#c-to').textContent=b?(b.unk?'Unknown – generic data':`${b.c} · ${b.ia}`):'ICAO or IATA';
   const blk=a&&b?blockMin(a,b):null;$('#o-block').textContent=blk?`${blk} min`:'–';
   $('#o-cseats').textContent=`${capC} seats · middle seat free`;
+  const vv=segv('vs');if(vv&&(vv==='on')!==vsOn()){PREF.vatsim=vv==='on';savePrefs();const vb=$('#vsb');if(vb)vb.hidden=!vsOn();if(vsOn()){vsFetch(true);updVsBanner()}}
+  if(a&&!a.unk)mtFetch(a.i);
   const cp=$('#f-cpax').value!==''?clamp(+$('#f-cpax').value,0,capC):Math.round(capC*.7),cP=Math.min(cp,pax),yP=Math.min(capY,pax-cP);
   $('#capbar').innerHTML=`<i style="width:${capC/cap*100}%"><b style="width:${capC?cP/capC*100:0}%"></b></i><i style="width:${capY/cap*100}%"><b style="width:${yP/capY*100}%;background:var(--sec)"></b></i>`;
   $('#capt').innerHTML=`<span>C ≈ ${cP}/${capC}</span><span>Y ≈ ${yP}/${capY}</span><span><b>${Math.round(pax/cap*100)} %</b> load · ${cap} seats</span>`;
@@ -1461,7 +1504,12 @@ function calc(){
     const g=$('#f-gate').value.trim().toUpperCase();
     tips.push(['walk',g||!HUB[a.i]?`Security → gate ≈ ${walkFor(a.i,g,a.s&&b.s)} min${g?` (gate ${esc(g)})`:''}`:'Gate assigned automatically – walking time depends on the pier']);
     if(!(a.s&&b.s))tips.push(['pass','Non-Schengen – passport control']);
-    const m=new Date(t).getUTCMonth();if([10,11,0,1,2].includes(m)&&(a.la==null||a.la>40))tips.push(['snow','Winter – de-icing possible']);
+    const w=vsOn()&&VS.mt[a.i]?VS.mt[a.i].wx:null;
+    if(vsOn()&&VS.ok){const st=vsStations(a.i),at=vsAtis(a.i,'dep'),n=vsTraffic(a.i);
+      tips.push(['atc',st.length?`VATSIM ${esc(a.ia)}: ${[...new Set(st.map(c=>c.p))].join(', ')} online${at&&at.code?` · ATIS ${esc(at.code)}`:''}`:`VATSIM: no ATC online at ${esc(a.ia)} right now – UNICOM`]);
+      if(n>=15)tips.push(['warn',`Busy on VATSIM: ${n} aircraft on the ground at ${esc(a.ia)} – ATC slots more likely`])}
+    if(w){tips.push(['wx',`${esc(a.ia)} weather: ${esc(wxShort(w))}`]);if(w.ts)tips.push(['warn','Thunderstorms reported – ramp closures likely']);if(icing(w))tips.push(['snow','Icing conditions – de-icing expected'])}
+    else{const m=new Date(t).getUTCMonth();if([10,11,0,1,2].includes(m)&&(a.la==null||a.la>40))tips.push(['snow','Winter – de-icing possible'])}
     if(a.unk||b.unk)tips.push(['warn','Unknown airport – generic names and times']);
     h+=`<ul class="tips">${tips.map(([i,tx])=>`<li>${icon(i)}<span>${tx}</span></li>`).join('')}</ul>`}
   else h=`<div class="pempty">${icon('clock')}<p>Enter departure and destination – the preview shows block time, STA, cabin load and what to expect on this route.</p></div>`;
@@ -1473,7 +1521,7 @@ function createFlight(){
   const err=(m,id)=>{$('#err').textContent=m;if(id){const el=$(id);el.focus();el.classList.add('bad');setTimeout(()=>el.classList.remove('bad'),1600)}};
   if(from.length<3||to.length<3)return err('Enter both airports (ICAO, e.g. EDDF).',from.length<3?'#f-from':'#f-to');
   if(getAp(from).i===getAp(to).i)return err('Departure and destination are the same.','#f-to');
-  if(!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(fno))return err('Flight number like LH1114, please.','#f-fno');
+  if(!/^[A-Z0-9]{2}\d[A-Z0-9]{0,4}$/.test(fno))return err('Flight number like LH1114 or LH4AB, please.','#f-fno');
   if(!std)return err('Enter the STD in UTC.','#f-std');
   if(!(pax>=1))return err('Enter the number of passengers.','#f-pax');
   if(pax>cap)return err(`Only ${cap} seats with ${cRows} Business rows.`,'#f-pax');
@@ -1481,7 +1529,7 @@ function createFlight(){
   if(t<Date.now()-6*60*MIN)t+=24*60*MIN;
   const f={airline:v('#f-al'),fno,from:getAp(from).i,to:getAp(to).i,std:t,gate:v('#f-gate').toUpperCase(),pax,cRows,cPax:v('#f-cpax'),speed:segv('speed'),ev:segv('ev'),prep:+segv('prep')};
   PREF={...PREF,airline:f.airline,fno:fno.replace(/\d.*$/,''),from:f.from,pax,speed:f.speed,ev:f.ev,prep:f.prep,cRows};savePrefs();
-  generate(f);UI={tab:'pax',filter:'todo',q:'',sel:null,shell:false,lastRev:-1};render();tick()}
+  generate(f);UI={tab:'pax',filter:'todo',q:'',sel:null,shell:false,lastRev:-1};if(vsOn()){vsMonitor();mtFetch(S.d)}render();tick()}
 /* ---------- main shell ---------- */
 function renderShell(){
   root.innerHTML=`<div class="app">
@@ -1513,8 +1561,8 @@ function renderHeader(){
   const btn=S.archived?`<button class="btn y" data-act="close">Summary</button>`:S.phase==='prep'?`<button class="btn y" data-act="start">Start boarding</button>`:S.phase==='boarding'?(S.paused?`<button class="btn y" data-act="resume">Resume boarding</button>`:`<button class="btn gh" data-act="finish">Close boarding</button>`):(S.cl&&!S.cl.ready)?(S.cl.lmc&&S.cl.cabin&&!S.cl.doors?`<button class="btn y" data-act="doors">Close doors</button>`:''):`<button class="btn y" data-act="close">Close flight</button>`;
   $('#hdr').innerHTML=`<div><div class="aln">${esc(S.f.airline||'Boarding Monitor')}</div><div class="fno">${esc(S.f.fno)}</div></div>
    <div class="route"><span>${esc(o.ia)}<small>${esc(o.c)}</small></span><span class="arr">→</span><span>${esc(d.ia)}<small>${esc(d.c)}</small></span></div>
-   <div class="times"><span>STD<b>${hm(S.f.std)}Z</b></span><span>STA<b>${hm(S.sta)}Z</b></span>${S.ops&&S.ops.ctot?`<span>CTOT<b style="color:var(--yel)">${hm(S.ops.ctot)}Z</b></span>`:''}${S.gate?`<span>Gate<b>${esc(S.gate)}</b></span>`:''}${S.archived?`<span>Date<b>${new Date(S.f.std).toISOString().slice(0,10)}</b></span>`:`<span>Gate clock<b id="gclk">${zt(NOW())}</b></span>`}</div>
-   <span class="sp"></span>
+   <div class="times"><span>STD<b>${hm(S.f.std)}Z</b></span><span class="sta">STA<b>${hm(S.sta)}Z</b></span>${S.ops&&S.ops.ctot?`<span>CTOT<b style="color:var(--yel)">${hm(S.ops.ctot)}Z</b></span>`:''}${S.gate?`<span>Gate<b>${esc(S.gate)}</b></span>`:''}${S.archived?`<span>Date<b>${new Date(S.f.std).toISOString().slice(0,10)}</b></span>`:`<span class="gck">Gate clock<b id="gclk">${zt(NOW())}</b></span>`}</div>
+   ${atcW()}<span class="sp"></span>
    <div class="phase"><span class="pill ${ph.cls}" id="pill" data-t="${ph.txt}"><i class="dot"></i>${ph.txt}</span><span class="clock" id="phsub">${ph.sub}</span></div>
    ${infoBtn()}<button class="btn gh ib" data-act="sound" aria-label="Sound on or off" title="Sound">${PREF.sound?SVG_SND:SVG_MUTE}</button><button class="btn gh ib" data-act="menu" aria-label="Menu" title="Menu">${SVG_MENU}</button>${btn}`}
 const SVG_SND='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
@@ -1751,6 +1799,11 @@ function crewView(){
   h+=sec('Frequent flyers (welcome)',vip.length?vip.map(p=>row(`${p.tier} · ${p.seat}`,esc(p.last+'/'+p.first+' '+p.title))).join('')+row('Frequent Travellers',on.filter(p=>p.tier==='FTL').length):row('None','–'));
   const cx=conxGroups().filter(g=>g.st!=='ok');
   if(cx.length)h+=sec('Tight connections (deboard first)',cx.map(g=>row(`${esc(g.flt)} ${esc(g.city)} · ${g.buf} min`,seats(g.pax))).join(''));
+  if(vsOn()&&!S.archived){const at=vsAtis(S.o,'dep'),st=vsStations(S.o),mt=VS.mt[S.o],ad=vsAtis(S.d,'arr'),md=VS.mt[S.d],rw=at?rwyOf(at.txt):'';
+    h+=sec('Weather and ATC (VATSIM)',row(`ATIS ${esc(S.o)}`,at?`information ${esc(at.code||'–')}`:'none online')+(rw?row('Departure runway (ATIS)',esc(rw)):'')
+      +row('Clearance',st.length?`${esc(st[0].cs)} · ${esc(st[0].f)}`:'no ATC – UNICOM 122.800')
+      +(mt&&mt.wx?row(`Weather ${esc(S.o)}`,esc(wxShort(mt.wx))):'')
+      +row(`ATIS ${esc(S.d)}`,ad?`information ${esc(ad.code||'–')}`:'none online')+(md&&md.wx?row(`Weather ${esc(S.d)}`,esc(wxShort(md.wx))):''))}
   if(S.ops&&(S.ops.ctot||S.ops.deice||S.ops.mincrew))h+=sec('Operations',(S.ops.ctot?row('ATC slot',`CTOT ${hm(S.ops.ctot)}Z`):'')+(S.ops.deice?row('De-icing',S.ops.deice==='stand'?'on stand':'remote pad'):'')+(S.ops.mincrew?row('Cabin crew','minimum crew (4)'):''));
   return h}
 function logView(){
@@ -1795,8 +1848,145 @@ function renderDrawer(){
     ${fl?`<div class="sect">Connection at ${esc(getAp(S.d).c)}</div><dl class="kv"><dt>Flight</dt><dd>${esc(fl.flt)} to ${esc(fl.city)} (${esc(fl.ia)})</dd><dt>Departure</dt><dd>${lt(fl.dep,AP[S.d].tz)} LT · ${hm(fl.dep)}Z</dd><dt>Gate</dt><dd>${esc(fl.gate)}</dd><dt>Buffer</dt><dd style="color:${g&&g.st==='crit'?'var(--red)':'inherit'}">${g?g.buf+' min'+(g.st==='crit'?' – below MCT':g.st==='tight'?' – tight':''):'–'}</dd></dl>`:''}
    </div></aside>`)}
 
+/* ---------- VATSIM live data (ATC, ATIS, flight plans) + METAR ---------- */
+const VS_URL='https://data.vatsim.net/v3/vatsim-data.json',MT_URL='https://metar.vatsim.net/metar.php?id=';
+const VS={t:0,upd:'',ok:false,err:false,busy:false,pr:null,ctl:[],atis:[],dep:{},me:null,mt:{},mtBusy:{}};
+const vsOn=()=>PREF.vatsim!==false;
+const ORD=['DEL','GND','TWR','APP','CTR'];
+const POSN={DEL:'Delivery',GND:'Ground',TWR:'Tower',APP:'Approach',CTR:'Centre'};
+const FAC={2:'DEL',3:'GND',4:'TWR',5:'APP',6:'CTR'};
+const posOf=c=>{const m=String(c.callsign||'').toUpperCase().match(/_(DEL|GND|RMP|TWR|APP|DEP|CTR)$/);let p=m?m[1]:FAC[c.facility]||'';if(p==='DEP')p='APP';if(p==='RMP')p='GND';return p};
+const US_APP={KJFK:['N90','NY'],KEWR:['N90','NY'],KORD:['C90','CHI'],KIAD:['PCT','POT','DC'],KBOS:['A90','BOS'],KATL:['A80','ATL'],KMIA:['MIA'],KDEN:['D01','DEN'],KLAX:['SCT','SOCAL','LAX'],KSFO:['NCT','NORCAL','SFO'],KSEA:['S46','SEA']};
+const CTRMAP={EDDF:['EDGG'],EDDL:['EDGG'],EDDK:['EDGG'],EDDS:['EDGG'],EDDM:['EDMM'],EDDN:['EDMM'],EDDP:['EDMM'],EDDC:['EDMM'],EDDH:['EDWW'],EDDB:['EDWW'],EDDV:['EDWW'],EDDW:['EDWW'],
+  EGLL:['LON','EGTT'],EGCC:['MAN','LON','EGTT'],EGPH:['SCO','EGPX'],EIDW:['EISN'],
+  KJFK:['NY','ZNY'],KEWR:['NY','ZNY'],KORD:['CHI','ZAU'],KIAD:['DC','ZDC'],KBOS:['BOS','ZBW'],KATL:['ATL','ZTL'],KMIA:['MIA','ZMA'],KDEN:['DEN','ZDV'],KLAX:['LA','ZLA'],KSFO:['OAK','ZOA'],KSEA:['SEA','ZSE'],
+  CYYZ:['TOR','CZYZ'],CYVR:['VAN','CZVR']};
+const UPPER={ED:['EDUU','EDYY'],EH:['EDYY'],EB:['EDYY']};
+const vsLoc=ic=>{const L=[ic];if(/^[KC][A-Z]{3}$/.test(ic))L.push(ic.slice(1));return L};
+function vsStations(ic){ic=String(ic||'').toUpperCase();if(!VS.ok||!ic)return[];
+  const loc=vsLoc(ic),app=[...loc,...(US_APP[ic]||[])],ctr=CTRMAP[ic]||null,up=UPPER[ic.slice(0,2)]||[];
+  return VS.ctl.filter(c=>{const pre=c.cs.split('_')[0];
+    if(c.p==='DEL'||c.p==='GND'||c.p==='TWR')return loc.includes(pre);
+    if(c.p==='APP')return app.includes(pre);
+    if(c.p==='CTR')return up.includes(pre)||(ctr?ctr.includes(pre):/^[A-Z]{4}$/.test(pre)&&pre.slice(0,2)===ic.slice(0,2));
+    return false}).sort((a,b)=>ORD.indexOf(a.p)-ORD.indexOf(b.p)||a.cs.localeCompare(b.cs))}
+function vsAtis(ic,kind){ic=String(ic||'').toUpperCase();if(!VS.ok||!ic)return null;const loc=vsLoc(ic);
+  const L=VS.atis.filter(a=>loc.includes(a.cs.split('_')[0]));if(!L.length)return null;
+  const want=kind==='arr'?'_A_ATIS':'_D_ATIS';return L.find(a=>a.cs.endsWith(want))||L.find(a=>!/_[AD]_ATIS$/.test(a.cs))||L[0]}
+const vsTraffic=ic=>VS.dep[String(ic||'').toUpperCase()]||0;
+function vsFetch(force){if(!vsOn())return Promise.resolve();if(VS.busy)return VS.pr;if(!force&&Date.now()-VS.t<20000)return Promise.resolve();
+  VS.busy=true;VS.pr=(async()=>{try{const r=await fetch(VS_URL,{cache:'no-cache'});if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
+      VS.ctl=(j.controllers||[]).map(c=>({cs:String(c.callsign||'').toUpperCase(),f:String(c.frequency||''),p:posOf(c)})).filter(c=>c.p&&c.f&&c.f!=='199.998');
+      VS.atis=(j.atis||[]).map(a=>({cs:String(a.callsign||'').toUpperCase(),f:String(a.frequency||''),code:String(a.atis_code||'').toUpperCase(),txt:(a.text_atis||[]).join(' ').replace(/\s+/g,' ').trim()}));
+      const dep={},cid=String(PREF.cid||'');let me=null;
+      for(const p of j.pilots||[]){const fp=p.flight_plan;
+        if(fp&&fp.departure&&(p.groundspeed||0)<40){const ap=AP[fp.departure];if(!ap||dist(ap,{la:p.latitude,lo:p.longitude})<6)dep[fp.departure]=(dep[fp.departure]||0)+1}
+        if(cid&&String(p.cid)===cid&&fp)me={cs:p.callsign,fp,live:true}}
+      if(!me&&cid)for(const p of j.prefiles||[])if(String(p.cid)===cid&&p.flight_plan){me={cs:p.callsign,fp:p.flight_plan,live:false};break}
+      VS.dep=dep;VS.me=me;VS.upd=(j.general&&j.general.update_timestamp)||new Date().toISOString();VS.ok=true;VS.err=false}
+    catch(e){VS.err=true}
+    VS.t=Date.now();VS.busy=false;vsUpdated()})();
+  return VS.pr}
+function mtFetch(ic,force){ic=String(ic||'').toUpperCase();if(!vsOn()||!/^[A-Z]{4}$/.test(ic)||VS.mtBusy[ic])return;const c=VS.mt[ic];if(!force&&c&&Date.now()-c.t<9*60000)return;
+  VS.mtBusy[ic]=1;(async()=>{try{const r=await fetch(MT_URL+ic,{cache:'no-cache'});const t=(await r.text()).trim().split('\n')[0].trim();
+      const raw=new RegExp('^'+ic+'\\s\\d{6}Z').test(t)?t:'';VS.mt[ic]={t:Date.now(),raw,wx:raw?wxDecode(raw):null,none:!raw}}
+    catch(e){VS.mt[ic]={t:Date.now()-8*60000,raw:'',wx:null,err:1}}
+    delete VS.mtBusy[ic];vsUpdated()})()}
+function wxDecode(m){const w={raw:m},main=m.split(/\s(?:RMK|TEMPO|BECMG|NOSIG)\b/)[0],tok=main.split(/\s+/).slice(2);
+  for(const t of tok){let x;
+    if((x=t.match(/^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/))){const f=x[4]==='MPS'?1.94:1;w.wdir=x[1];w.wspd=Math.round(+x[2]*f);w.gust=x[3]?Math.round(+x[3]*f):0}
+    else if(t==='CAVOK'){w.vis=9999;w.cavok=1}
+    else if(/^\d{4}$/.test(t)&&w.vis==null)w.vis=+t;
+    else if((x=t.match(/^(\d{1,2})SM$/))&&w.vis==null)w.vis=Math.min(9999,+x[1]*1609);
+    else if(/^(\d\/\d|M1\/4)SM$/.test(t)&&w.vis==null)w.vis=800;
+    else if((x=t.match(/^(M?\d{2})\/(M?\d{2})?$/))){w.temp=+x[1].replace('M','-');if(x[2])w.dew=+x[2].replace('M','-')}
+    else if((x=t.match(/^Q(\d{4})$/)))w.qnh=+x[1];
+    else if((x=t.match(/^A(\d{4})$/)))w.qnh=Math.round(+x[1]/100*33.8639);
+    else if((x=t.match(/^(BKN|OVC|VV)(\d{3})/))){const h=+x[2]*100;if(w.ceil==null||h<w.ceil)w.ceil=h}
+    else if(/^(\+|-|VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|HZ|FU|SQ)*$/.test(t)&&/TS|DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FZ|SQ/.test(t))(w.wx=w.wx||[]).push(t)}
+  const s=(w.wx||[]).join(' ');w.ts=/TS/.test(s)||/\d{3}CB\b/.test(main);w.snow=/SN|SG|PL|GS/.test(s);w.frz=/FZ/.test(s);w.precip=/DZ|RA|SN|SG|PL|GR|GS|UP/.test(s);w.fog=/FG|BR/.test(s);
+  return w}
+const icing=w=>!!w&&w.temp!=null&&(w.snow||w.frz||(w.temp<=3&&(w.precip||w.fog||(w.ceil!=null&&w.ceil<=1000))));
+const icingStrong=w=>icing(w)&&(w.snow||w.frz||(w.temp<=0&&(w.precip||w.fog)));
+const WXW={TS:'thunderstorm',SH:'showers',FZ:'freezing',DZ:'drizzle',RA:'rain',SN:'snow',SG:'snow grains',PL:'ice pellets',GR:'hail',GS:'small hail',BR:'mist',FG:'fog',HZ:'haze',SQ:'squalls',BL:'blowing',UP:'precipitation',MI:'shallow',BC:'patches of',DR:'drifting'};
+function wxWords(w){return (w.wx||[]).map(t=>{let p=t.startsWith('-')?'light ':t.startsWith('+')?'heavy ':t.startsWith('VC')?'nearby ':'';const core=t.replace(/^[-+]|^VC/,'');
+  return p+(core.match(/../g)||[]).map(x=>WXW[x]||x).join(' ')}).join(', ')}
+function wxShort(w){const p=[];
+  if(w.wspd!=null)p.push(`wind ${w.wdir==='VRB'?'variable':w.wdir+'°'} ${w.wspd} kt${w.gust?' gusting '+w.gust:''}`);
+  if(w.cavok)p.push('CAVOK');else if(w.vis!=null)p.push(`vis ${w.vis>=9999?'10 km+':w.vis>=1000?(Math.round(w.vis/100)/10)+' km':w.vis+' m'}`);
+  const ww=wxWords(w);if(ww)p.push(ww);
+  if(!w.cavok&&w.ceil!=null)p.push(`ceiling ${w.ceil} ft`);
+  if(w.temp!=null)p.push(`${w.temp} °C`);if(w.qnh)p.push(`QNH ${w.qnh}`);
+  return p.join(' · ')||'no decoded data'}
+function wxDep(){if(!S||!vsOn())return null;const m=VS.mt[S.o];return m&&m.wx&&Date.now()-m.t<90*60000?m.wx:null}
+const rwyOf=t=>{if(!t)return'';const u=t.toUpperCase();const m=u.match(/(?:DEPARTURES?|DEPARTURE RUNWAYS?|DEP RWY|TAKE-?OFF)\s*(?:RUNWAYS?|RWYS?)?\s*(?:IN USE)?\s*:?\s*(\d{2}[LRC]?)\b/)||u.match(/(?:RUNWAYS?|RWYS?)\s*(?:IN USE)?\s*:?\s*(\d{2}[LRC]?)\b/);return m?m[1]:''};
+function wrapT(t,n){n=n||34;const out=[];let line='';for(const w of String(t).split(/\s+/)){if(line&&(line+' '+w).length>n){out.push(line);line=w}else line=line?line+' '+w:w}if(line)out.push(line);return out.join('\n')}
+function atisTxt(ic,at){const mt=VS.mt[ic];return `${ic} ATIS INFORMATION ${at.code||'–'}\nFREQ ${at.f}\n\n${wrapT(at.txt||'(NO TEXT)')}${mt&&mt.raw?'\n\n'+wrapT('METAR '+mt.raw):''}`}
+function atcSummary(ic,st){return st.length?`Online at ${ic}: ${st.map(c=>`${c.cs} ${c.f}`).join(', ')}. Clearance from ${st[0].cs}${st[0].p==='DEL'?'':' (top-down)'}.`:`No ATC online at ${ic} – UNICOM 122.800, self-announce your intentions.`}
+/* header widget */
+function atcW(){if(!vsOn()||S.archived)return'';return `<button type="button" class="atcw" id="atcw" data-act="atc" aria-label="ATC and weather" title="ATC, ATIS and weather">${atcWInner()}</button>`}
+function atcWInner(){const a=getAp(S.o);
+  if(!VS.ok)return `<span class="atl">ATC ${esc(a.ia)}</span><span class="ps"><i>${VS.err?'no data':'loading…'}</i></span>`;
+  const st=vsStations(S.o),on=new Set(st.map(c=>c.p)),at=vsAtis(S.o,'dep');
+  return `<span class="atl">ATC ${esc(a.ia)}${at?` · ATIS <b>${esc(at.code||'–')}</b>`:st.length?'':' · UNICOM'}</span><span class="ps">${ORD.map(p=>`<i class="${on.has(p)?'on':''}" data-s="${p.charAt(0)}" title="${POSN[p]}">${p}</i>`).join('')}</span>`}
+function updAtcW(){const el=$('#atcw');if(el)el.innerHTML=atcWInner()}
+/* ATC & weather window */
+function atcSec(ic,kind){const a=getAp(ic),st=vsStations(ic),at=vsAtis(ic,kind),mt=VS.mt[ic],rw=at&&kind==='dep'?rwyOf(at.txt):'';
+  let h=`<h4>${esc(ic)} · ${esc(a.c)} <small>${kind==='dep'?'Departure':'Destination'}</small></h4>`;
+  if(VS.ok)h+=st.length?`<ul class="atcl">${st.map(c=>`<li><span>${esc(c.cs)} <span class="mut">· ${POSN[c.p]||c.p}</span></span><b>${esc(c.f)}</b></li>`).join('')}</ul>`:`<p class="note"><b>No ATC online</b> – UNICOM 122.800.</p>`;
+  if(at)h+=`<p class="note"><b>ATIS information ${esc(at.code||'–')}</b> · ${esc(at.f)}${rw?` · departure runway <b>${esc(rw)}</b>`:''}</p><div class="atxt">${esc(at.txt||'(no text)')}</div>`;
+  else if(VS.ok)h+=`<p class="note"><b>No ATIS online</b> – current METAR instead:</p>`;
+  if(mt&&mt.raw)h+=`${at?'<p class="note"><b>METAR</b></p>':''}<div class="atxt">${esc(mt.raw)}</div>${mt.wx?`<p class="wxd">${esc(wxShort(mt.wx))}</p>`:''}`;
+  else h+=`<p class="note">${mt&&mt.err?'METAR could not be loaded.':mt&&mt.none?'No METAR available for this airport.':'Loading METAR…'}</p>`;
+  return h}
+function atcBody(){return `<div class="atcm">${VS.ok?'':`<p class="note">${VS.err?'VATSIM data could not be loaded – check your connection.':'Loading VATSIM data…'}</p>`}${atcSec(S.o,'dep')}${atcSec(S.d,'arr')}
+  <p class="note" style="margin-top:12px">VATSIM network data${VS.ok&&VS.upd?` from ${new Date(VS.upd).toISOString().slice(11,16)}Z`:''} · updates every minute. METAR: real-world weather.</p></div>`}
+function showAtc(upd){const b=$('#layer .modal.atcmod .mbody');if(upd){if(b)b.innerHTML=atcBody();return}
+  showModal('ATC & weather',atcBody(),[{l:'Refresh',act:'atcref'},{l:'Close',act:'mclose',c:'n'}],'wide atcmod');mtFetch(S.o);mtFetch(S.d);if(Date.now()-VS.t>20000)vsFetch()}
+/* changes at the departure airport during the turnaround */
+function vsMonitor(){if(!VS.ok||!S||S.archived||S.phase==='closed')return;const ic=S.o,st=vsStations(ic),at=vsAtis(ic,'dep');
+  const cur={st:st.map(c=>c.cs+'|'+c.f),atis:at?at.code:''},prev=S.vs;S.vs=cur;let ch=false;
+  if(!prev){logL('info',atcSummary(ic,st),'VATSIM · ATC');if(at)msg('acars',`D-ATIS ${ic} information ${at.code||'–'} received.`,{pr:{k:`ATIS ${ic}`,txt:atisTxt(ic,at)}});ch=true}
+  else{const a=new Set(prev.st),b=new Set(cur.st),add=st.filter(c=>!a.has(c.cs+'|'+c.f)),gone=prev.st.filter(k=>!b.has(k));
+    for(const c of add)logL('info',`${c.cs} is now online on ${c.f}.${c===st[0]?' Clearance from '+c.cs+'.':''}`,'VATSIM · ATC');
+    for(const k of gone)logL('log',`${k.split('|')[0]} went offline.${st.length?'':' No ATC left at '+ic+' – UNICOM 122.800.'}`,'VATSIM · ATC');
+    if(add.length)toast(`${add.map(c=>c.cs).join(', ')} online – ${add[0].f}`);
+    if(add.length||gone.length)ch=true;
+    if(cur.atis&&cur.atis!==prev.atis){msg('acars',`New D-ATIS ${ic}: information ${cur.atis}.`,{pr:{k:`ATIS ${ic}`,txt:atisTxt(ic,at)}});if(UI.tab!=='msg')toast(`ATIS ${ic} is now information ${cur.atis}`);beep('info');ch=true}}
+  if(ch){S.rev++;save();if(UI.shell)render()}}
+function vsUpdated(){if(S){if(!S.archived&&S.phase!=='closed'&&UI.shell){vsMonitor();updAtcW();if($('#layer .modal.atcmod'))showAtc(true)}}
+  else{updVsBanner();if($('#prev'))calc()}}
+/* import from VATSIM flight plan */
+const AIRL={DLH:'LH',CLH:'LH',LHX:'LH',EWG:'EW',SWR:'LX',EDW:'WK',AUA:'OS',BEL:'SN',AFR:'AF',KLM:'KL',BAW:'BA',SHT:'BA',EZY:'U2',EJU:'U2',EZS:'DS',RYR:'FR',RUK:'FR',UAE:'EK',QTR:'QR',UAL:'UA',AAL:'AA',DAL:'DL',THY:'TK',IBE:'IB',VLG:'VY',SAS:'SK',FIN:'AY',LOT:'LO',TAP:'TP',ITY:'AZ',CFG:'DE',TUI:'X3',WZZ:'W6',NOZ:'DY',NSZ:'DY',ACA:'AC',SIA:'SQ',ANA:'NH',JAL:'JL',CPA:'CX',ETD:'EY',SVA:'SV',AEE:'A3',CTN:'OU',TRA:'HV',TVF:'TO',EIN:'EI',ICE:'FI',AEA:'UX',BTI:'BT',ELY:'LY',DLA:'LH',GEC:'LH',BCS:'QY'};
+function csToFno(cs){cs=String(cs||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const m=cs.match(/^([A-Z]{3})(\d[A-Z0-9]{0,4})$/);
+  if(m)return (AIRL[m[1]]||m[1].slice(0,2))+m[2];return /^[A-Z0-9]{2}\d[A-Z0-9]{0,4}$/.test(cs)?cs:''}
+function updVsBanner(){const el=$('#vsb');if(!el)return;el.hidden=!vsOn();if(!vsOn())return;if(document.activeElement&&document.activeElement.id==='vs-cid'&&(!PREF.cid||UI.vsEdit))return;const me=VS.me;let h;
+  if(!PREF.cid||UI.vsEdit)h=`<div class="vt"><b>Import flight data from VATSIM?</b><span>Enter your VATSIM ID – route, flight number and off-block time come from your filed flight plan.</span></div>
+    <input id="vs-cid" inputmode="numeric" maxlength="8" placeholder="VATSIM ID" value="${esc(PREF.cid||'')}" aria-label="VATSIM ID"><button type="button" class="btn y" data-act="vsfind">Import</button>${PREF.cid?'<button type="button" class="btn gh" data-act="vscancel">Cancel</button>':''}`;
+  else if(UI.vsLook||(!VS.ok&&!VS.err))h=`<div class="vt"><b>Looking for your VATSIM flight plan…</b><span>VATSIM ID ${esc(PREF.cid)}</span></div>`;
+  else if(me&&me.fp){const fp=me.fp,dt=/^\d{4}$/.test(fp.deptime||'')&&fp.deptime!=='0000'?` · off-block ${fp.deptime.slice(0,2)}:${fp.deptime.slice(2)}Z`:'';
+    h=`<div class="vt"><b>${UI.vsApplied?'VATSIM flight data applied ✓':'Use your VATSIM flight plan?'}</b><span class="fp">${esc(me.cs)} · ${esc(fp.departure||'?')} → ${esc(fp.arrival||'?')}${dt}${fp.aircraft_short?' · '+esc(fp.aircraft_short):''}</span> <span>${me.live?'(connected)':'(prefiled)'}</span></div>
+      ${UI.vsApplied?'':'<button type="button" class="btn y" data-act="vsuse">Use flight data</button>'}<button type="button" class="btn gh" data-act="vsfind2">Refresh</button><button type="button" class="btn gh" data-act="vsedit">Change ID</button>`}
+  else h=`<div class="vt"><b>No VATSIM flight plan found</b><span>${VS.err?'VATSIM data could not be loaded – check your connection.':`Nothing filed for VATSIM ID ${esc(PREF.cid)} yet. File your flight plan (e.g. SimBrief → VATSIM prefile), then refresh.`}</span></div>
+      <button type="button" class="btn" data-act="vsfind2">Refresh</button><button type="button" class="btn gh" data-act="vsedit">Change ID</button>`;
+  el.innerHTML=h}
+function vsFind(){const i=$('#vs-cid'),v=i?i.value.trim():'';if(!/^\d{4,8}$/.test(v)){toast('Please enter your VATSIM ID (numbers only).');if(i)i.focus();return}
+  PREF.cid=v;savePrefs();UI.vsEdit=false;UI.vsApplied=false;UI.vsLook=true;updVsBanner();vsFetch(true).then(()=>{UI.vsLook=false;updVsBanner();if(VS.me)vsApply()})}
+function vsApply(){const me=VS.me;if(!me||!me.fp)return;const fp=me.fp,set=(id,v)=>{const el=$(id);if(el&&v)el.value=v};
+  set('#f-from',String(fp.departure||'').toUpperCase());set('#f-to',String(fp.arrival||'').toUpperCase());
+  const fno=csToFno(me.cs);if(fno)set('#f-fno',fno);
+  if(/^\d{4}$/.test(fp.deptime||'')&&fp.deptime!=='0000')set('#f-std',fp.deptime.slice(0,2)+':'+fp.deptime.slice(2));
+  UI.vsApplied=true;updVsBanner();calc();
+  const ac=String(fp.aircraft_short||'').toUpperCase();
+  toast(ac&&!/^A(318|319|320|321|19N|20N|21N)$/.test(ac)?`Flight data applied – note: your plan says ${ac}, the app uses an A320 cabin.`:'Flight data from VATSIM applied – check passengers and gate.')}
+setInterval(()=>{if(document.hidden||!vsOn())return;
+  if(S&&!S.archived&&S.phase!=='closed'){if(Date.now()-VS.t>60000)vsFetch();mtFetch(S.o);mtFetch(S.d)}
+  else if(!S&&Date.now()-VS.t>120000)vsFetch()},10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&vsOn()&&Date.now()-VS.t>60000)vsFetch()});
+
 /* ---------- what's new + guide ---------- */
 const NEWS=[
+ {id:13,d:'5 Dec 2026',t:'Live VATSIM data',i:['ATC status in the header: which positions are online at your departure airport (DEL, GND, TWR, APP, CTR) and the current ATIS letter. Tap it for frequencies, ATIS text and METAR.','No ATIS online? The current real-world METAR is shown instead.','Import your flight from VATSIM: enter your VATSIM ID on the start screen and take over route, flight number and off-block time from your filed flight plan.','Real weather and traffic: thunderstorms, de-icing and ATC slots now follow the actual METAR and VATSIM traffic at your departure airport.','ACARS: request the ATIS of your departure and destination as a printout. New ATIS letters arrive automatically.','You can switch live VATSIM data off under “More options”.']},
  {id:12,d:'2 Dec 2026',t:'Feedback',i:['Found a bug or have an idea? Send feedback directly from the app: ⓘ → Send feedback, or via the flight menu.']},
  {id:11,d:'2 Dec 2026',t:'Your own account',i:['Sign in with your e-mail address – your flights and settings are saved in your account and available on every device.','Welcome guide for new pilots. Open it again any time via this ⓘ button.','This “What’s new” page: every update with new features is listed here.']},
  {id:9,d:'26 Nov 2026',t:'Messages, ACARS and weights',i:['Messages to Gate, Purser, Ramp, OCC and ACARS – before and during boarding.','ACARS printouts: loadsheet, PIL and load distribution.','Weights view with ZFW, TOW and LW for your EFB.']},
@@ -1807,10 +1997,10 @@ const NEWS=[
 const GI={wel:'<path d="M2 16l20-6-1.5-3L13 9 6 4 4 5l5 5-5 1.5-2-1.5-1 .5z"/><path d="M3 20h18"/>',plan:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h6M7 14h10"/>',brd:'<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/>',alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/>',done:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'};
 const GUIDE=[
  {k:'wel',t:'Welcome to Boarding Monitor',h:'<p>You run the boarding of your sim flight from the captain’s point of view – next to MSFS, GSX and VATSIM, ideally on a tablet in landscape.</p><p>This short tour shows how everything works. You can open it again any time with the <b>ⓘ</b> button at the top.</p>'},
- {k:'plan',t:'1 · Plan your flight',h:'<ul><li>Enter departure and destination (ICAO or IATA), flight number and STD.</li><li>Set the passenger load for Business (C) and Economy (Y) – the app creates names, seats, bags and connections.</li><li>Pick the boarding speed that matches GSX: <b>Real</b>, <b>Fast</b> or <b>Really fast</b>, and how eventful the flight should be.</li><li>“More options” holds the airline name and other details; “Preview” shows what to expect.</li></ul>'},
+ {k:'plan',t:'1 · Plan your flight',h:'<ul><li>Flying on VATSIM? Enter your VATSIM ID at the top – the app takes route, flight number and off-block time from your filed flight plan.</li><li>Or enter departure and destination (ICAO or IATA), flight number and STD.</li><li>Set the passenger load for Business (C) and Economy (Y) – the app creates names, seats, bags and connections.</li><li>Pick the boarding speed that matches GSX: <b>Real</b>, <b>Fast</b> or <b>Really fast</b>, and how eventful the flight should be.</li><li>“More options” holds the airline name and other details; “Preview” shows what to expect.</li></ul>'},
  {k:'brd',t:'2 · Boarding',h:'<ul><li>Before boarding, passengers check in, drop their bags and pass security. A countdown shows when boarding starts.</li><li>Press <b>Start boarding</b> at the same moment you start boarding in GSX.</li><li>The gauge shows the progress, the seat map fills up and the groups are called: pre-boarding, then groups 1 to 5.</li><li>Tap a passenger to see check-in, security and walking times and any connection.</li></ul>'},
  {k:'alert',t:'3 · Alerts and decisions',h:'<ul><li>Red alerts need your decision – for example a missing passenger with bags in the hold, or a late connecting group.</li><li>Ops situations like a slot, a thunderstorm or de-icing can come up as well.</li><li>Your decisions can cost time. Not every flight has problems – some just run smoothly.</li></ul>'},
- {k:'msg',t:'4 · Messages, ACARS and weights',h:'<ul><li>In <b>Messages</b> you talk to Gate, Purser, Ramp, OCC and ACARS – before and during boarding.</li><li>Request the loadsheet, PIL and load distribution as ACARS printouts.</li><li>The <b>Weights</b> view gives you ZFW, TOW and LW for your EFB.</li></ul>'},
+ {k:'msg',t:'4 · Messages, ACARS and weights',h:'<ul><li>In <b>Messages</b> you talk to Gate, Purser, Ramp, OCC and ACARS – before and during boarding.</li><li>Request the loadsheet, PIL and load distribution as ACARS printouts.</li><li>The <b>Weights</b> view gives you ZFW, TOW and LW for your EFB.</li><li>The <b>ATC</b> box in the header shows which VATSIM controllers are online at your departure airport and the ATIS letter – tap it for frequencies, ATIS and METAR.</li></ul>'},
  {k:'done',t:'5 · After boarding',h:'<ul><li>Close boarding, then work through the closing sequence: final figures, cabin ready, doors closed, ready for pushback.</li><li>Close the flight to see the summary. It is stored under <b>Recent flights</b>.</li><li>Everything is saved in your account – you can close the app at any time and continue later, on any device.</li></ul><p style="margin-top:10px">New features are listed under <b>ⓘ</b> → What’s new. Have a good flight!</p>'}];
 const SVG_INFO='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>';
 const newsUnseen=()=>PREF.guideSeen&&(PREF.newsSeen||0)<NEWS[0].id;
@@ -1920,6 +2110,13 @@ const ACT={
   opt(b){choose(+b.dataset.ev,b.dataset.o)},
   mclose(){closeModal()},
   news(){showNews()},
+  atc(){showAtc()},
+  atcref(){vsFetch(true);mtFetch(S.o,true);mtFetch(S.d,true)},
+  vsfind(){vsFind()},
+  vsfind2(){UI.vsLook=true;updVsBanner();vsFetch(true).then(()=>{UI.vsLook=false;updVsBanner()})},
+  vsedit(){UI.vsEdit=true;updVsBanner();const i=$('#vs-cid');if(i)i.focus()},
+  vscancel(){UI.vsEdit=false;updVsBanner()},
+  vsuse(){vsApply()},
   fb(){showFeedback()},
   fbtype(b){document.querySelectorAll('#fbt button').forEach(x=>x.classList.toggle('on',x===b))},
   fbsend(b){sendFeedback(b)},
@@ -1949,8 +2146,8 @@ attachPlang();
 render();
 if(S&&S.events.some(e=>e.open)){const ev=S.events.find(e=>e.open);showDecisionModal(ev)}
 setInterval(tick,1000);
-cloudInit().finally(()=>{setTimeout(maybeGuide,300);repLoad()});
-window.__bm={get S(){return S},tick};
+cloudInit().finally(()=>{setTimeout(maybeGuide,300);repLoad();if(vsOn()){vsFetch(true);if(S&&!S.archived){mtFetch(S.o);mtFetch(S.d)}}});
+window.__bm={get S(){return S},tick,VS,vsFetch,sendQ};
 }
 </script>
 </body>
