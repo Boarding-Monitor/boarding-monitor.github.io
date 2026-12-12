@@ -441,6 +441,12 @@ td.num,th.num{text-align:right}
 .cxl li span b{font-weight:700}
 .cxl .crit{color:var(--red)}.cxl .tight{color:#C77700}
 :root[data-theme=dark] .cxl .tight{color:var(--yel)}
+.cxh .vtag{flex:0 0 auto!important;margin-left:0}
+.vtag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.03em;border-radius:4px;padding:1px 5px;margin:0 6px;background:#1E9E5A;color:#fff;vertical-align:1px}
+.stin label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:10px 0 4px}
+.stin input[type=text]{width:100%;height:46px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:0 12px;font-size:18px;font-weight:700;text-transform:uppercase}
+.stin .chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px}
+.stin .chk input{width:20px;height:20px}
 .obm .obp{display:flex;gap:14px;align-items:center}
 .obm .obp svg{flex:none;color:var(--yel)}
 @media (max-width:1100px){.fvg{grid-template-columns:1fr}.fva b{font-size:24px}.fvcd{font-size:42px}.fvph b{font-size:22px}}
@@ -935,8 +941,8 @@ function generate(f){
     let tier='';const r=R();
     if(pt.cls==='C')tier=r<.04?'HON':r<.3?'SEN':r<.55?'FTL':'';else tier=r<.025?'SEN':r<.12?'FTL':'';
     if(lead.child)tier='';
-    const tout=hubD&&!pt.um&&chance(pt.cls==='C'?.42:.3)?pick(S.onw).k:null;
-    const tin=hubO&&!pt.um&&chance(.3)?pick(S.inb).k:null;
+    const tout=hubD&&S.onw.length&&!pt.um&&chance(pt.cls==='C'?.42:.3)?pick(S.onw).k:null;
+    const tin=hubO&&S.inb.length&&!pt.um&&chance(.3)?pick(S.inb).k:null;
     const hasKid=pt.mem.some(m=>m.child);
     let inf=null;
     if(infLeft>0&&pt.cls==='Y'&&pt.fam&&(hasKid?chance(.35):chance(.06))){infLeft--;inf=fold(pick(NM[lead.lang][chance(.5)?'m':'f']),lead.lang)}
@@ -993,7 +999,28 @@ function walkFor(icao,gate,sch){const L=(gate||'').charAt(0).toUpperCase(),n=par
   return Math.round(m)}
 const walkMs=()=>(S.walkMin||7)*MIN*S.k*(.7+R()*.6);
 function tag(){return (S.code||'LH')+' '+String(ri(100000,999999))}
+/* typical Lufthansa departures (local time, daily) – approximate, not today's live schedule */
+const TT_RAW={EDDF:'EDDM:90@0630,94@0900,98@1130,100@1300,104@1500,106@1630,110@1830,116@2130;EDDH:2@0645,6@0930,10@1215,14@1500,18@1730,24@2130;EDDB:170@0700,176@1000,180@1230,184@1530,190@1800,196@2130;EDDV:44@0900,48@1700;EDDW:350@0930,356@1730;EDDP:156@1000,160@2130;EDDC:210@0930,218@2100;LOWW:1232@0710,1236@1000,1240@1330,1244@1640,1250@2150;LOWG:1272@0950,1276@2130;LSZH:1186@0730,1188@1010,1190@1330,1194@1710,1198@2150;LSGG:1210@0750,1216@1250,1220@2135;LEMD:1112@0715,1114@1010,1118@1330,1122@1705,1124@2130;LEBL:1128@0720,1130@1015,1136@1310,1138@1650;LEPA:1150@0930,1154@1320,1158@1730;LEMG:1146@1015,1148@1700;LEVC:1162@1010;LEZL:1176@1005;LEBB:1144@1000;GCLP:4Y250@0930;GCTS:4Y256@0900;LPPT:1166@0705,1168@1250,1172@1710;LPPR:1178@1000;LPFR:4Y158@0910;LIRF:230@0710,232@1010,234@1310,236@1640,238@2145;LIMC:246@0730,248@1010,250@1320,254@1700,256@2140;LIPZ:326@0950,330@2130;LIRN:334@1000,338@1655;LIPE:284@1010,286@2130;LICC:314@1020;LIRQ:300@0955,304@2140;LFPG:1026@0700,1028@0930,1030@1215,1032@1500,1034@1730,1036@2140;LFML:1076@1010,1078@2120;LFMN:1054@0935,1058@1310,1060@2125;LFLL:1082@1005,1086@2130;LFBO:1094@1000,1096@2120;EHAM:986@0705,988@1000,990@1300,992@1640,994@2145;EBBR:1002@0715,1004@1015,1008@1645,1010@2140;ELLX:390@1000,394@2130;EGLL:900@0700,902@0930,906@1200,908@1430,910@1630,914@1830,916@2140;EGCC:940@0950,942@1300,946@2130;EGPH:960@1005,962@2130;EIDW:978@1000,980@2130;EKCH:826@0710,828@1010,830@1320,834@1705,836@2130;ESSA:800@0715,802@1010,804@1650,808@2130;ENGM:862@1000,864@1320,868@2125;EFHK:846@1005,850@1700;EPWA:1346@0720,1348@1005,1352@1645,1354@2140;EPKK:1364@1005,1366@2125;LKPR:1394@0950,1396@1650,1398@2130;LHBP:1334@0725,1336@1015,1338@1700,1340@2140;LROP:1418@1005,1420@2135;LBSF:1426@1000,1428@2130;LDZA:1414@1010;LYBE:1406@1000;EYVI:882@0955;EVRA:892@1010;EETN:888@1000;LGAV:1282@0950,1284@1300,1286@2150;LGTS:1290@1010;LGIR:1294@1000;LGRP:4Y630@0900;LMML:1278@1010;LCLK:1296@1015;LTFM:1298@1015,1300@2150;LTAI:4Y136@0920;LLBG:686@1010,690@2150;HECA:584@1300;GMMN:4Y740@1000;DTTA:1324@1000;OMDB:630@2150;OERK:624@1310;KJFK:400@1020,404@1300;KEWR:402@1645;KORD:430@1010,432@1320;KIAD:418@1015,416@1305;KBOS:422@1025;KATL:444@1015;KMIA:462@1030;KDEN:446@1010;KLAX:456@1010;KSFO:454@1015;KSEA:490@1030;CYYZ:470@1025;CYVR:492@1300;MMMX:498@1310;SBGR:506@2215;SAEZ:510@2205;VIDP:760@1315;VABB:756@1305;VOBL:754@1300;WSSS:778@2150;VTBS:772@2155;VHHH:796@2215;RJTT:716@1755;ZBAA:720@1755;ZSPD:728@1810;RKSI:712@1730;FAOR:572@2120;FACT:576@2140;HAAB:598@2130;DNMM:568@2115',EDDM:'EDDF:93@0645,95@0830,99@1100,101@1230,105@1430,107@1600,111@1800,117@2100;EDDH:2060@0700,2064@0915,2068@1200,2072@1430,2076@1700,2086@2120;EDDB:1930@0700,1936@0930,1940@1230,1944@1530,1950@1800,1958@2115;EDDL:2002@0650,2006@0930,2010@1215,2016@1500,2022@1800,2028@2120;EDDK:1984@0700,1988@1200,1992@1730,1996@2120;EDDV:2096@0935,2100@1725;EDDW:2104@0930,2110@1730;LOWW:2320@0700,2324@0930,2328@1230,2332@1600,2338@2100;LOWG:2342@1000;LSZH:2366@0705,2368@1010,2372@1600,2378@2110;LSGG:2386@0950,2390@1730;LEMD:1800@0715,1802@1015,1806@1310,1808@1700;LEBL:1810@0720,1812@1010,1814@1315,1816@1645;LEPA:1824@0930,1826@1300,1828@1715;LEMG:1834@1010;LEVC:1840@1005;LEZL:1844@1000;LEBB:1846@1010;GCLP:4Y330@0930;LPPT:1790@0710,1792@1305,1794@1700;LPPR:1796@1005;LIRF:1866@0700,1868@1000,1872@1300,1874@1630,1878@2110;LIMC:1850@1000,1854@1730;LIPZ:1858@1010;LIRN:1882@1005,1886@1650;LIPE:1890@1010;LICC:1896@1000;LIRQ:1898@1010;LFPG:2226@0700,2228@0930,2230@1215,2232@1500,2234@1730,2238@2110;LFML:2252@1005;LFMN:2256@0950,2258@1700;LFLL:2246@1000,2248@2105;LFBO:2260@1010;EHAM:2302@0700,2304@1005,2306@1310,2308@1650,2310@2115;EBBR:2288@0705,2290@1010,2294@1700;ELLX:2316@1000;EGLL:2470@0700,2472@0935,2474@1200,2476@1440,2478@1700,2480@1900,2484@2115;EGCC:2500@1000,2502@1700;EGPH:2508@1010;EIDW:2514@1005,2518@2105;EKCH:2442@0710,2444@1010,2446@1640,2448@2110;ESSA:2414@0715,2416@1010,2420@1700;ENGM:2454@1000,2458@1710;EFHK:2464@1005;EPWA:1614@0720,1616@1010,1620@1650;EPKK:1622@1005,1626@2105;LKPR:1690@1010;LHBP:1676@0725,1678@1010,1680@1700;LROP:1652@1005,1656@2110;LBSF:1704@1010;LDZA:1722@1000;LYBE:1730@1005;EVRA:2468@1010;LGAV:1750@1000,1752@1310,1754@2130;LGTS:1758@1010;LGIR:1762@1005;LMML:1770@1010;LCLK:1772@1015;LTFM:1774@1010,1776@2130;LLBG:688@1015;HECA:586@1300;KJFK:410@1130;KEWR:412@1240;KORD:434@1215;KIAD:414@1130;KBOS:424@1150;KDEN:480@1220;KLAX:452@1145;KSFO:458@1200;CYVR:476@1300;VIDP:762@1235;VOBL:764@1215;WSSS:790@2150;RJTT:714@1720;ZBAA:722@1735;ZSPD:726@1745;RKSI:718@1725'};
+const TT={};for(const[h,raw]of Object.entries(TT_RAW)){TT[h]=[];for(const part of raw.split(';')){const[ap,list]=part.split(':');for(const e of list.split(',')){const m=e.match(/^([A-Z][A-Z0-9]|\d[A-Z])?(\d+)@(\d{2})(\d{2})$/);if(m)TT[h].push({ap,code:m[1]||'LH',num:+m[2],hh:+m[3],mm:+m[4]})}}}
+function tzOff(tz,t){try{const p={};new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(t).forEach(x=>p[x.type]=x.value);return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute)-Math.floor(t/MIN)*MIN}catch(e){return 0}}
+function localAt(tz,ref,hh,mm){const off=tzOff(tz,ref),l=new Date(ref+off);const g=Date.UTC(l.getUTCFullYear(),l.getUTCMonth(),l.getUTCDate(),hh,mm);return g-tzOff(tz,g-off)}
+const LHG=['DLH','CLH','EWG','SWR','EDW','AUA','BEL','DLA','OCN','LHX','GEC'];
+function vsDepAt(hub,ref){return ((VS.ok&&VS.hubdep&&VS.hubdep[hub])||[]).map(v=>{const hh=+v.dt.slice(0,2),mm=+v.dt.slice(2);let t=Date.UTC(new Date(ref).getUTCFullYear(),new Date(ref).getUTCMonth(),new Date(ref).getUTCDate(),hh,mm);
+    if(t<ref-6*3600e3)t+=86400e3;else if(t>ref+18*3600e3)t-=86400e3;return{...v,dep:t}})}
+function buildOut(hub){const h=AP[hub],mct=HUB[hub].mct,code=HUB[hub].code||S.code,eta=S.sta,to=eta+300*MIN,used=new Set([S.o,S.d]),res=[];let i=0;
+  const add=(o)=>{used.add(o.ap);res.push({k:'o'+(i++),...o})};
+  for(const v of vsDepAt(hub,eta).filter(v=>v.dep>=eta+(mct-10)*MIN&&v.dep<=to).sort(()=>R()-.5)){if(res.length>=5||used.has(v.arr))continue;const a=AP[v.arr]||{i:v.arr,ia:v.arr,c:v.arr,s:/^(E[BDEFHKLNPSTVY]|L[DEFGHIJKMOPSZ])/.test(v.arr),la:null,lo:null,tz:h.tz};
+    const fn=fnoFromPlan(v.cs,{remarks:v.rmk});add({flt:fn.fno?fn.fno.replace(/^([A-Z0-9]{2})/,'$1 '):v.cs,cs:v.cs,v:true,ap:a.i,ia:a.ia,city:a.c,dep:r5(v.dep),gate:gateFor(hub,a),tz:a.tz,long:a.la!=null&&dist(h,a)>3000})}
+  if(TT[hub]){const n=ri(7,12),c=TT[hub].map(e=>({...e,dep:localAt(h.tz,eta,e.hh,e.mm)})).map(e=>e.dep<eta?{...e,dep:e.dep+86400e3}:e)
+      .filter(e=>e.dep>=eta+(mct-5)*MIN&&e.dep<=to&&AP[e.ap]).sort(()=>R()-.5);
+    for(const e of c){if(res.length>=n)break;if(used.has(e.ap))continue;const a=AP[e.ap];add({flt:e.code+' '+e.num,tt:true,ap:a.i,ia:a.ia,city:a.c,dep:e.dep,gate:gateFor(hub,a),tz:a.tz,long:dist(h,a)>3000})}
+    return res}
+  return res.length>=3?res:null}
 function buildFlights(hub,dir){
+  if(dir==='out'){const r=buildOut(hub);if(r)return r}
+  if(dir==='in'&&TT[hub]){const h=AP[hub],L=TT[hub].filter(e=>e.ap!==S.d&&AP[e.ap]).sort(()=>R()-.5),res=[],used=new Set();
+    for(const e of L){if(res.length>=ri(5,9))break;if(used.has(e.ap))continue;used.add(e.ap);const a=AP[e.ap];res.push({k:'i'+res.length,flt:e.code+' '+(e.num+1),tt:true,ap:a.i,ia:a.ia,city:a.c,arr:r5(S.f.std-ri(75,170)*MIN),tz:h.tz,long:dist(h,a)>3000})}
+    if(res.length)return res}
   const h=AP[hub],code=HUB[hub].code||S.code;
   const cand=Object.values(AP).filter(a=>a.i!==hub&&a.i!==S.o&&a.i!==S.d&&dist(h,a)>280);
   const n=ri(7,12),used=new Set(),res=[];
@@ -1394,10 +1421,10 @@ function tick(){
 function conxGroups(){
   if(!S.onw.length)return[];const mct=HUB[S.d].mct,eta=S.phase==='flight'&&S.fl?flEta().inT:S.sta+S.delay*MIN;
   return S.onw.map(fl=>{const pax=S.pax.filter(p=>p.tout===fl.k&&!p.off);const buf=Math.round((fl.dep-eta)/MIN);
-    return{...fl,pax,buf,st:fl.prot==='rebook'?'ok':buf<mct?'crit':buf<mct+15?'tight':'ok'}}).filter(g=>g.pax.length).sort((a,b)=>a.dep-b.dep)}
+    return{...fl,pax,buf,st:fl.prot==='rebook'?'ok':fl.gone||buf<mct?'crit':buf<mct+15?'tight':'ok'}}).filter(g=>g.pax.length).sort((a,b)=>a.dep-b.dep)}
 function checkConx(){let ch=false;
   for(const g of conxGroups()){const prev=S.cx[g.k];if(prev!==g.st){S.cx[g.k]=g.st;
-    if(prev&&g.st==='crit'){logL('info',`${pl(g.pax.length,'pax')} to ${g.city} (${g.flt}, dep ${lt(g.dep,AP[S.d].tz)} LT, gate ${g.gate}) – buffer now ${g.buf} min, below MCT.`,'Connection at risk');toast(`Connection at risk: ${g.flt} to ${g.city}`);beep('info')}
+    if(prev&&g.st==='crit'&&!g.gone){logL('info',`${pl(g.pax.length,'pax')} to ${g.city} (${g.flt}, dep ${lt(g.dep,AP[S.d].tz)} LT, gate ${g.gate}) – buffer now ${g.buf} min, below MCT.`,'Connection at risk');toast(`Connection at risk: ${g.flt} to ${g.city}`);beep('info')}
     ch=true}}
   return ch}
 function forceFinish(){
@@ -1828,9 +1855,9 @@ function nameList(){
     return `<button class="pr${p.off?' off':''}${UI.sel===p.id?' sel':''}" data-act="pax" data-id="${p.id}"><b class="ps">${p.seat}</b><span class="pn"><span class="nmz">${esc(nm(p))}</span><span class="meta">${meta}</span></span><span class="pst ${st.c}">${st.t}</span></button>`}).join('')}
 function conxView(cx){
   let h='';const d=getAp(S.d);
-  if(cx.length){h+=`<div class="lhead">Onward at ${esc(d.c)} · MCT ${HUB[S.d].mct} min</div>`+cx.map(g=>`<div class="cx ${g.st}"><div class="cxh"><b>${esc(g.flt)}</b><span>→ ${esc(g.city)} <span class="mut">${esc(g.ia)}</span></span><span class="cxs">${g.prot==='rebook'?'Rebooked':g.st==='crit'?'Below MCT':g.st==='tight'?'Tight':'OK'}${g.prot==='held'?' · held':''}</span></div>
+  if(cx.length){h+=`<div class="lhead">Onward at ${esc(d.c)} · MCT ${HUB[S.d].mct} min</div>`+cx.map(g=>`<div class="cx ${g.st}"><div class="cxh"><b>${esc(g.flt)}</b>${g.v?'<span class="vtag">VATSIM</span>':''}<span>→ ${esc(g.city)} <span class="mut">${esc(g.ia)}</span></span><span class="cxs">${g.prot==='rebook'?'Rebooked':g.gone?'Departed':g.st==='crit'?'Below MCT':g.st==='tight'?'Tight':'OK'}${g.prot==='held'?' · held':''}</span></div>
      <div class="cxd"><span>Dep <b>${lt(g.dep,AP[S.d].tz)}</b> LT</span><span>Gate <b>${esc(g.gate)}</b></span><span><b>${g.pax.length}</b> pax</span><span>Buffer <b>${g.buf}</b> min</span></div></div>`).join('')
-     +`<p class="note" style="padding:0 12px 10px">Buffer = departure − (STA ${hm(S.sta)}Z + delay).${S.d==='EDDF'||S.d==='EDDM'?'':' Gates at this hub are approximate.'}</p>`}
+     +`<p class="note" style="padding:0 12px 10px">Buffer = departure − (${S.phase==='flight'?'expected on-blocks':`STA ${hm(S.sta)}Z + delay`}).${cx.some(g=>g.v)?' <b>VATSIM</b> = a real flight on the network (another pilot’s flight plan).':''}${cx.some(g=>g.tt)?' Other flights follow the typical Lufthansa schedule.':''}${S.d==='EDDF'||S.d==='EDDM'?'':' Gates at this hub are approximate.'}</p>`}
   const inb=S.inb.map(fl=>({...fl,pax:S.pax.filter(p=>p.tin===fl.k&&!p.off)})).filter(g=>g.pax.length).sort((a,b)=>a.arr-b.arr);
   if(inb.length)h+=`<div class="lhead">Inbound to ${esc(getAp(S.o).c)}</div>`+inb.map(g=>{const n=g.pax.filter(p=>p.gt!=null).length;return `<div class="cx ${n===g.pax.length?'ok':''}"><div class="cxh"><b>${esc(g.flt)}</b><span>from ${esc(g.city)} <span class="mut">${esc(g.ia)}</span></span><span class="cxs">${n}/${g.pax.length} at gate</span></div><div class="cxd"><span>Arr <b>${hm(g.arr)}Z</b></span><span><b>${g.pax.length}</b> pax</span></div></div>`}).join('');
   return h||`<div class="empty">No connecting passengers on this flight.<br>Connections are simulated when ${esc(d.c)} or ${esc(getAp(S.o).c)} is a hub (FRA, MUC, ZRH, VIE, BRU).</div>`}
@@ -1942,12 +1969,15 @@ function vsFetch(force){if(!vsOn())return Promise.resolve();if(VS.busy)return VS
   VS.busy=true;VS.pr=(async()=>{try{const r=await fetch(VS_URL,{cache:'no-cache'});if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
       VS.ctl=(j.controllers||[]).map(c=>({cs:String(c.callsign||'').toUpperCase(),f:String(c.frequency||''),p:posOf(c)})).filter(c=>c.p&&c.f&&c.f!=='199.998');
       VS.atis=(j.atis||[]).map(a=>({cs:String(a.callsign||'').toUpperCase(),f:String(a.frequency||''),code:String(a.atis_code||'').toUpperCase(),txt:(a.text_atis||[]).join(' ').replace(/\s+/g,' ').trim()}));
-      const dep={},cid=String(PREF.cid||'');let me=null;
+      const dep={},cid=String(PREF.cid||'');let me=null;const hd={},air=new Set();
+      const lhg=(p,live)=>{const fp=p.flight_plan,cs=String(p.callsign||'').toUpperCase();if(!fp||!HUB[fp.departure]||!LHG.includes(cs.slice(0,3))||!/^\d{4}$/.test(fp.deptime||'')||!fp.arrival)return;
+        if(live&&(p.groundspeed||0)>=50){air.add(cs);return}(hd[fp.departure]=hd[fp.departure]||[]).push({cs,arr:String(fp.arrival).toUpperCase(),dt:fp.deptime,rmk:fp.remarks||'',live})};
+      for(const p of j.pilots||[])lhg(p,true);for(const p of j.prefiles||[])lhg(p,false);
       for(const p of j.pilots||[]){const fp=p.flight_plan;
         if(fp&&fp.departure&&(p.groundspeed||0)<40){const ap=AP[fp.departure];if(!ap||dist(ap,{la:p.latitude,lo:p.longitude})<6)dep[fp.departure]=(dep[fp.departure]||0)+1}
         if(cid&&String(p.cid)===cid&&fp)me={cs:p.callsign,fp,live:true,la:p.latitude,lo:p.longitude,alt:p.altitude,gs:p.groundspeed,t:Date.parse(p.last_updated)||Date.now()}}
       if(!me&&cid)for(const p of j.prefiles||[])if(String(p.cid)===cid&&p.flight_plan){me={cs:p.callsign,fp:p.flight_plan,live:false};break}
-      VS.dep=dep;VS.me=me;VS.upd=(j.general&&j.general.update_timestamp)||new Date().toISOString();VS.ok=true;VS.err=false}
+      VS.dep=dep;VS.me=me;VS.hubdep=hd;VS.hubair=air;VS.upd=(j.general&&j.general.update_timestamp)||new Date().toISOString();VS.ok=true;VS.err=false}
     catch(e){VS.err=true}
     VS.t=Date.now();VS.busy=false;vsUpdated()})();
   return VS.pr}
@@ -2019,7 +2049,10 @@ function vsMonitor(){if(!VS.ok||!S||S.archived||S.phase==='closed')return;const 
     if(add.length||gone.length)ch=true;
     if(cur.atis&&cur.atis!==prev.atis){msg('acars',`New D-ATIS ${ic}: information ${cur.atis}.`,{pr:{k:`ATIS ${ic}`,txt:atisTxt(ic,at)}});if(UI.tab!=='msg')toast(`ATIS ${ic} is now information ${cur.atis}`);beep('info');ch=true}}
   if(ch){S.rev++;save();if(UI.shell)render()}}
-function vsUpdated(){if(S){if(!S.archived&&S.phase!=='closed'&&UI.shell){if(S.phase==='flight'&&flLive())render();vsMonitor();updAtcW();if($('#layer .modal.atcmod'))showAtc(true)}}
+function vsUpdated(){if(S&&!S.archived&&S.phase!=='closed'&&VS.ok&&VS.hubair){let g=false;for(const fl of S.onw)if(fl.v&&!fl.gone&&VS.hubair.has(fl.cs)){fl.gone=NOW();g=true;
+      const n=S.pax.filter(p=>p.tout===fl.k&&!p.off).length;if(n){logL('info',`${fl.flt} (${fl.cs}) to ${fl.city} has departed on VATSIM – ${pl(n,'connecting pax')} will miss it.`,'VATSIM · Connection');toast(`${fl.flt} to ${fl.city} has departed`)}}
+    if(g){S.rev++;save()}}
+  if(S){if(!S.archived&&S.phase!=='closed'&&UI.shell){if(S.phase==='flight'&&flLive())render();vsMonitor();updAtcW();if($('#layer .modal.atcmod'))showAtc(true)}}
   else{updVsBanner();if($('#prev'))calc()}}
 /* import from VATSIM flight plan */
 const AIRL={DLH:'LH',CLH:'LH',LHX:'LH',EWG:'EW',SWR:'LX',EDW:'WK',AUA:'OS',BEL:'SN',AFR:'AF',KLM:'KL',BAW:'BA',SHT:'BA',EZY:'U2',EJU:'U2',EZS:'DS',RYR:'FR',RUK:'FR',UAE:'EK',QTR:'QR',UAL:'UA',AAL:'AA',DAL:'DL',THY:'TK',IBE:'IB',VLG:'VY',SAS:'SK',FIN:'AY',LOT:'LO',TAP:'TP',ITY:'AZ',CFG:'DE',TUI:'X3',WZZ:'W6',NOZ:'DY',NSZ:'DY',ACA:'AC',SIA:'SQ',ANA:'NH',JAL:'JL',CPA:'CX',ETD:'EY',SVA:'SV',AEE:'A3',CTN:'OU',TRA:'HV',TVF:'TO',EIN:'EI',ICE:'FI',AEA:'UX',BTI:'BT',ELY:'LY',DLA:'LH',GEC:'LH',BCS:'QY'};
@@ -2122,21 +2155,35 @@ function flSet(k,t){const f=S.fl;if(!f)return;const now=t||NOW();
   else if(k==='in'&&!f.in){if(!f.on)flSet('on',now-f.tI);f.in=now;f.ph='in';logL('ok',`On blocks ${hm(now)}Z at stand ${f.stand.pos} – ${arrDiff(now)}. Block time ${dur(now-f.out)}.`,'OOOI · In');
     msg('ramp',`Welcome to ${getAp(S.d).c}. Chocks in at stand ${f.stand.pos}${f.stand.bus?', buses are on their way':', jet bridge is coming'}.`);beep('info');toast('On blocks');setTimeout(()=>cloudQueue(true),0)}
   S.rev++;save();render()}
+function standTerm(ic,gate,bus,old){const L=String(gate||'').charAt(0);
+  if(ic==='EDDM')return /[GH]/.test(L)?'Terminal 2'+(bus?' · bus gate':''):/[KL]/.test(L)?'Satellite T2':/[ABCD]/.test(L)?'Terminal 1':old;
+  if(ic==='EDDF')return /[ABCZ]/.test(L)?'Terminal 1 · Concourse '+L+(bus?' · bus gate':''):/[DE]/.test(L)?'Terminal 2':old;return old||'Terminal'}
+function standEdit(){const sd=S.fl.stand;showModal('Change stand / gate',`<div class="stin"><p style="margin:0">Enter the stand and gate you got from ATC or the ramp. The app then keeps them and makes no further changes of its own.</p>
+   <label for="st-pos">Stand (apron position)</label><input type="text" id="st-pos" maxlength="6" oninput="document.getElementById('st-msg').textContent=''" value="${esc(sd.pos)}" autocomplete="off">
+   <label for="st-gate">Gate (terminal)</label><input type="text" id="st-gate" maxlength="5" oninput="document.getElementById('st-msg').textContent=''" value="${esc(sd.gate)}" autocomplete="off">
+   <label class="chk"><input type="checkbox" id="st-bus" ${sd.bus?'checked':''}> Remote stand – bus to the terminal</label><p class="fbm err" id="st-msg"></p></div>`,
+   [{l:'Cancel',act:'mclose'},{l:'Save',act:'standsave',c:'y'}],'wide');setTimeout(()=>{const i=$('#st-pos');if(i){i.focus();i.select()}},50)}
+function standSave(){const f=S.fl,pos=($('#st-pos').value||'').trim().toUpperCase().replace(/\s+/g,''),gate=($('#st-gate').value||'').trim().toUpperCase().replace(/\s+/g,''),bus=$('#st-bus').checked;
+  if(!/^[A-Z0-9]{1,6}$/.test(pos)||!/^[A-Z0-9]{1,5}$/.test(gate)){$('#st-msg').textContent='Please enter stand and gate (letters and numbers only).';return}
+  const old=f.stand;if(old.pos===pos&&old.gate===gate&&!!old.bus===bus&&old.st==='manual'){closeModal();return}
+  f.stand={pos,gate,bus,term:standTerm(S.d,gate,bus,old.term),st:'manual',prev:old.pos!==pos||old.gate!==gate?{pos:old.pos,gate:old.gate}:old.prev};f.man=NOW();
+  logL('log',`Stand ${pos}, gate ${gate} entered (from ATC)${f.stand.prev?` – was ${f.stand.prev.pos} / ${f.stand.prev.gate}`:''}.`,'ATC · Stand');
+  S.rev++;save();closeModal();render();toast(`Stand ${pos} · gate ${gate} saved`)}
 function flTick(now){const f=S.fl;if(!f||f.in)return false;const e=flEta();let ch=false;
   // estimated mode: OOOI from the plan
   if(!e.live){if(!f.off&&now>=f.out+f.tO&&!flMe()){f.off=f.out+f.tO;logL('ok',`Takeoff ≈ ${hm(f.off)}Z (estimated – no VATSIM position).`,'OOOI · Off');ch=true}
     else if(f.off&&!f.on&&now>=f.off+f.air&&!flMe()){f.on=f.off+f.air;logL('ok',`Landed ≈ ${hm(f.on)}Z (estimated).`,'OOOI · On');ch=true}
     else if(f.on&&!f.in&&now>=f.on+f.tI&&!flMe()){flSet('in',f.on+f.tI);return true}}
   // stand assignment by ACARS ~30 min before landing
-  if(!f.asg&&f.off&&!f.on&&now-f.off>4*MIN&&e.onT-now<=30*MIN){f.asg=now;const old={...f.stand},chg=chance(.3);
+  if(!f.asg&&f.off&&!f.on&&now-f.off>4*MIN&&e.onT-now<=30*MIN){f.asg=now;const old={...f.stand},chg=!f.man&&chance(.3);
     if(chg){const o=getAp(S.o),d=getAp(S.d);let n,i=0;do{n=arrStand(S.d,o.s&&d.s,dist(o,d)>3000)}while(n.pos===old.pos&&i++<5);f.stand={...n,st:'changed',prev:{pos:old.pos,gate:old.gate}}}
-    else f.stand.st='assigned';
+    else if(!f.man)f.stand.st='assigned';
     const cx=conxGroups();const txt=`${S.f.fno} ${S.o}-${S.d}\nIN RANGE ${hm(now)}Z\n\nSTAND ${f.stand.pos}${f.stand.bus?' (REMOTE, BUS)':''}\nGATE  ${f.stand.gate}\n${f.stand.st==='changed'?`CHANGED FROM STAND ${old.pos} / GATE ${old.gate}\n`:''}ETA   ${hm(e.onT)}Z  ON BLOCKS ${hm(e.inT)}Z\n${cx.length?'\nCONNECTIONS\n'+cx.map(g=>`${g.flt.padEnd(8)} ${g.ia} ${hm(g.dep)}Z ${String(g.gate).padEnd(4)} ${String(g.pax.length).padStart(2)}PAX ${g.buf}MIN`).join('\n'):''}`;
     msg('acars',f.stand.st==='changed'?`Stand change: now stand ${f.stand.pos}, gate ${f.stand.gate} (was ${old.pos} / ${old.gate}).`:`Arrival stand ${f.stand.pos}, gate ${f.stand.gate} confirmed.`,{pr:{k:'In-range message',txt}});
     logL(f.stand.st==='changed'?'info':'log',`Arrival: stand ${f.stand.pos}, gate ${f.stand.gate}${f.stand.st==='changed'?` (changed from ${old.pos} / ${old.gate})`:''}.`,'ACARS · Arrival');
     toast(f.stand.st==='changed'?`Stand change: ${f.stand.pos} / gate ${f.stand.gate}`:`Arrival stand ${f.stand.pos} · gate ${f.stand.gate}`);beep('info');ch=true}
   // rarely: stand still occupied after landing
-  if(f.on&&f.chg2&&!f.chg2done&&now-f.on>40000){f.chg2done=true;const old={...f.stand},o=getAp(S.o),d=getAp(S.d);let n,i=0;do{n=arrStand(S.d,o.s&&d.s,dist(o,d)>3000)}while(n.pos===old.pos&&i++<5);
+  if(f.on&&f.chg2&&!f.chg2done&&!f.man&&now-f.on>40000){f.chg2done=true;const old={...f.stand},o=getAp(S.o),d=getAp(S.d);let n,i=0;do{n=arrStand(S.d,o.s&&d.s,dist(o,d)>3000)}while(n.pos===old.pos&&i++<5);
     f.stand={...n,st:'changed',prev:{pos:old.pos,gate:old.gate}};
     msg('acars',`Stand ${old.pos} still occupied – new stand ${f.stand.pos}, gate ${f.stand.gate}.`);logL('info',`Stand ${old.pos} occupied – new stand ${f.stand.pos}, gate ${f.stand.gate}.`,'Ground · Stand change');toast(`New stand ${f.stand.pos} · gate ${f.stand.gate}`);beep('info');ch=true}
   return ch}
@@ -2166,7 +2213,7 @@ function arrCard(){const ic=S.d,at=vsOn()?vsAtis(ic,'arr'):null,mt=VS.mt[ic],w=m
    <button class="btn gh" style="min-height:36px;font-size:13px;margin-top:4px" data-act="atc">Full ATIS and frequencies</button>`}
 function cxCard(){const cx=conxGroups(),d=getAp(S.d);if(!cx.length)return `<p class="mut" style="margin:0">${S.onw.length?'All connecting passengers are off this flight.':'No connecting passengers to '+esc(d.c)+'.'}</p>`;
   const mct=HUB[S.d].mct,f=S.fl;
-  return `<ul class="kvs cxl">${cx.map(g=>`<li><span><b>${esc(g.flt)}</b> ${esc(g.city)} · ${lt(g.dep,AP[S.d].tz)} LT · gate ${esc(g.gate)} · ${pl(g.pax.length,'pax')}</span><b class="${g.st}">${g.buf} min${g.st==='crit'?' · at risk':g.st==='tight'?' · tight':''}</b></li>`).join('')}</ul>
+  return `<ul class="kvs cxl">${cx.map(g=>`<li><span><b>${esc(g.flt)}</b>${g.v?' <span class="vtag">VATSIM</span>':''} ${esc(g.city)} · ${lt(g.dep,AP[S.d].tz)} LT · gate ${esc(g.gate)} · ${pl(g.pax.length,'pax')}</span><b class="${g.st}">${g.gone?'departed':g.buf+' min'}${!g.gone&&g.st==='crit'?' · at risk':g.st==='tight'?' · tight':''}</b></li>`).join('')}</ul>
    <p class="mut" style="margin:6px 0 0;font-size:12.5px">Buffer from expected on-blocks${f.stand.bus?' (remote stand – add the bus ride)':''} · MCT ${mct} min.${f.pa?' Deboard-first announcement made ✓':''}</p>
    ${!f.in&&cx.some(g=>g.st!=='ok')?`<div class="fvman">${!f.pa?'<button class="btn" data-act="qm" data-ch="purser" data-q="conxpa">PA: tight connections first</button>':''}${cx.some(g=>g.st!=='ok'&&!g.prot)?'<button class="btn gh" data-act="qm" data-ch="occ" data-q="protect">Ask OCC to protect</button>':''}</div>`:''}`}
 function flView(){const f=S.fl,o=getAp(S.o),d=getAp(S.d),e=flEta(),sd=f.stand;
@@ -2186,9 +2233,10 @@ function flView(){const f=S.fl,o=getAp(S.o),d=getAp(S.d),e=flEta(),sd=f.stand;
      <svg class="pl" id="fv-pl" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="left:0"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" transform="rotate(90 12 12)"/></svg></div>
     <div class="fva r"><b>${esc(d.ia)}</b><span>${esc(d.c)}</span><small id="fv-arr"></small></div></div></div>
    <div class="fvg"><div class="fvc">
-    <div class="card2"><h3>Arrival stand &amp; gate <small><span class="sttag ${sd.st==='assigned'?'asg':sd.st==='changed'?'chg':''}">${sd.st==='planned'?'Planned':sd.st==='assigned'?'Confirmed':'Changed'}</span></small></h3>
+    <div class="card2"><h3>Arrival stand &amp; gate <small><span class="sttag ${sd.st==='assigned'||sd.st==='manual'?'asg':sd.st==='changed'?'chg':''}">${sd.st==='planned'?'Planned':sd.st==='assigned'?'Confirmed':sd.st==='manual'?'Set by ATC':'Changed'}</span></small></h3>
      <div class="stand"><div><small>Stand (apron)</small><b>${esc(sd.pos)}</b>${sd.prev?`<s>was ${esc(sd.prev.pos)}</s>`:''}</div><div><small>Gate (terminal)</small><b>${esc(sd.gate)}</b>${sd.prev?`<s>was ${esc(sd.prev.gate)}</s>`:''}</div></div>
-     <p class="mut" style="margin:0;font-size:13px">${esc(d.c)} · ${esc(sd.term)} · ${sd.bus?'remote stand, bus to the terminal':'contact stand, jet bridge'}${sd.st==='planned'?' · final stand by ACARS ~30 min before landing':f.asg?` · ACARS ${hm(f.asg)}Z`:''}</p></div>
+     <p class="mut" style="margin:0;font-size:13px">${esc(d.c)} · ${esc(sd.term)} · ${sd.bus?'remote stand, bus to the terminal':'contact stand, jet bridge'}${sd.st==='manual'?` · entered ${hm(f.man)}Z`:sd.st==='planned'?' · final stand by ACARS ~30 min before landing':f.asg?` · ACARS ${hm(f.asg)}Z`:''}</p>
+     ${f.in?'':'<div class="fvman"><button class="btn gh" data-act="standedit">Change stand / gate (from ATC)</button></div>'}</div>
     <div class="card2"><h3>OOOI times <small>out · off · on · in</small></h3>${oooiTable()}</div></div><div class="fvc">
     <div class="card2"><h3>Arrival ${esc(d.ia)} <small>ATIS / METAR</small></h3>${arrCard()}</div>
     <div class="card2"><h3>Connections at ${esc(d.c)} <small>${S.onw.length?'live buffer':''}</small></h3>${HUB[S.d]?cxCard():'<p class="mut" style="margin:0">No connections modelled for this airport.</p>'}</div>
@@ -2208,6 +2256,7 @@ function updFly(){if(!S||S.phase!=='flight'||!$('#fv-cd'))return;const f=S.fl,e=
 
 /* ---------- what's new + guide ---------- */
 const NEWS=[
+ {id:15,d:'12 Dec 2026',t:'Real connections and stand from ATC',i:['Connecting flights at Frankfurt and Munich now follow the typical Lufthansa schedule – real flight numbers, destinations and departure times.','Flights marked VATSIM are real flights on the network: other pilots’ Lufthansa Group flight plans departing from your destination. If one departs before you arrive, the app tells you.','In the in-flight view you can now change the arrival stand and gate yourself, e.g. when ATC gives you a different stand. The app then keeps your entry.']},
  {id:14,d:'5 Dec 2026',t:'In-flight view',i:['After “Ready for pushback” the app asks “Off block?” – tap it when your pushback starts.','The new in-flight view shows the flight status, time to landing and your aircraft on the way from departure to destination. With your VATSIM ID it uses your live position, otherwise it estimates from the planned times.','Arrival stand and gate (e.g. stand 214, gate G24): planned at first, assigned by ACARS about 30 minutes before landing – sometimes with a change.','Connections at the destination are recalculated with your live arrival time; ask the purser for a “deboard first” announcement.','OOOI times (out, off, on, in) with delay against schedule – also in the summary.','Arrival compact: ATIS, runway, wind, QNH, transition level and the controllers online at your destination.']},
  {id:13,d:'5 Dec 2026',t:'Live VATSIM data',i:['ATC status in the header: which positions are online at your departure airport (DEL, GND, TWR, APP, CTR) and the current ATIS letter. Tap it for frequencies, ATIS text and METAR.','No ATIS online? The current real-world METAR is shown instead.','Import your flight from VATSIM: enter your VATSIM ID on the start screen and take over route, off-block time and flight number from your filed flight plan.','Real weather and traffic: thunderstorms, de-icing and ATC slots now follow the actual METAR and VATSIM traffic at your departure airport.','ACARS: request the ATIS of your departure and destination as a printout. New ATIS letters arrive automatically.','You can switch live VATSIM data off under “More options”.']},
  {id:12,d:'2 Dec 2026',t:'Feedback',i:['Found a bug or have an idea? Send feedback directly from the app: ⓘ → Send feedback, or via the flight menu.']},
@@ -2335,6 +2384,8 @@ const ACT={
   mclose(){closeModal()},
   news(){showNews()},
   offask(){offPrompt(true)},
+  standedit(){standEdit()},
+  standsave(){standSave()},
   offblock(){closeModal();offBlock()},
   inblk(){flSet('in')},
   flset(b){flSet(b.dataset.k)},
